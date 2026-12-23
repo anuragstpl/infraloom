@@ -7,7 +7,7 @@ fn main() -> eframe::Result {
         .map(|rgba| egui::IconData { rgba, width: 128, height: 128 })
         .unwrap_or_default();
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([1440.0, 900.0]).with_min_inner_size([900.0, 560.0]).with_icon(icon).with_app_id("infraloom").with_drag_and_drop(true),
+        viewport: egui::ViewportBuilder::default().with_inner_size([1440.0, 900.0]).with_maximized(true).with_min_inner_size([900.0, 560.0]).with_icon(icon).with_app_id("infraloom").with_drag_and_drop(true),
         ..Default::default()
     };
     eframe::run_native("InfraLoom", options, Box::new(|cc| Ok(Box::new(infraloom::app::App::new(cc, open)))))
