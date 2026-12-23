@@ -44,24 +44,27 @@ pub struct Theme {
 }
 
 impl Theme {
+    pub fn of(dark: bool) -> Self {
+        if dark { Self::dark() } else { Self::light() }
+    }
     pub fn light() -> Self {
         Theme {
             dark: false,
-            bg: Color32::from_rgb(252, 253, 254),
-            fg: Color32::from_rgb(24, 33, 47),
-            muted: Color32::from_rgb(96, 108, 126),
-            line: Color32::from_rgb(90, 104, 124),
+            bg: Color32::from_rgb(247, 248, 250),
+            fg: Color32::from_rgb(20, 25, 34),
+            muted: Color32::from_rgb(97, 107, 124),
+            line: Color32::from_rgb(100, 113, 134),
             surface: Color32::WHITE,
         }
     }
     pub fn dark() -> Self {
         Theme {
             dark: true,
-            bg: Color32::from_rgb(20, 24, 31),
+            bg: Color32::from_rgb(14, 16, 20),
             fg: Color32::from_rgb(228, 233, 241),
             muted: Color32::from_rgb(146, 158, 176),
             line: Color32::from_rgb(140, 154, 175),
-            surface: Color32::from_rgb(33, 39, 49),
+            surface: Color32::from_rgb(24, 27, 33),
         }
     }
     /// Lighten dark accents on a dark canvas so outlines stay visible.
@@ -307,23 +310,22 @@ impl Builder<'_> {
         let tail = n.kind.rsplit('.').next().unwrap_or("");
         let dashed = n.style.dashed || matches!(tail, "az" | "region" | "security_group" | "asg" | "avset" | "zone" | "boundary" | "namespace" | "dmz");
         let fill = n.style.fill.map_or(self.theme.mix(c.color(), if self.theme.dark { 0.12 } else { 0.055 }), Rgb::color);
-        let line = Line { color: accent, width: n.style.width.unwrap_or(1.3), dashed };
-        let square = n.kind.starts_with("aws.");
+        let line = Line { color: accent, width: n.style.width.unwrap_or(1.2), dashed };
         let fg = n.style.text.map_or(self.theme.fg, Rgb::color);
         let size = n.style.font.unwrap_or(13.0);
         let name = catalog::name_of(&n.kind);
         let label = if n.label.trim().is_empty() { name.as_str() } else { &n.label };
         let sub = box_sub(n);
         if n.collapsed {
-            self.rect(r.translate(vec2(5.0, 5.0)), 8.0, Some(fill), Some(line));
-            self.rect(r, 8.0, Some(self.theme.mix(c.color(), 0.14)), Some(line));
+            self.rect(r.translate(vec2(5.0, 5.0)), 12.0, Some(fill), Some(line));
+            self.rect(r, 12.0, Some(self.theme.mix(c.color(), 0.14)), Some(line));
             self.box_glyph(&n.kind, Rect::from_min_size(r.min + vec2(12.0, 16.0), vec2(26.0, 26.0)));
             let t = elide(label, 13.0, true, 135.0);
             self.text(r.min + vec2(48.0, 21.0), HAlign::Left, 13.0, fg, true, t);
             self.text(r.min + vec2(48.0, 39.0), HAlign::Left, 10.5, self.theme.muted, false, format!("{hidden} items hidden"));
             return;
         }
-        self.rect(r, if square { 0.0 } else { 6.0 }, Some(fill), Some(line));
+        self.rect(r, 12.0, Some(fill), Some(line));
         if n.kind == "shape.lane" {
             self.path(vec![pos2(r.left() + 34.0, r.top()), pos2(r.left() + 34.0, r.bottom())], line);
             // No rotated text primitive: lanes put the title along the top of the lane body.
@@ -332,9 +334,7 @@ impl Builder<'_> {
             self.text(r.min + vec2(44.0, 16.0), HAlign::Left, size, fg, true, t);
             return;
         }
-        // AWS group icons are square tiles that sit in the corner of the frame.
-        let corner = n.kind.starts_with("aws.") && self.packs.key_for(&n.kind).is_some();
-        self.box_glyph(&n.kind, if corner { Rect::from_min_size(r.min, vec2(26.0, 26.0)) } else { Rect::from_min_size(r.min + vec2(9.0, 7.0), vec2(18.0, 18.0)) });
+        self.box_glyph(&n.kind, Rect::from_min_size(r.min + vec2(10.0, 8.0), vec2(18.0, 18.0)));
         let room = r.width() - 44.0;
         let t = elide(label, size, true, room);
         let used = text_width(&t, size, true);
@@ -688,7 +688,7 @@ impl Builder<'_> {
                 heads.push(Prim::Poly { pts: vec![b + sn * 6.0, b - sn * 6.0], closed: false, fill: None, line: Some(solid) });
             }
         }
-        self.path(round_corners(&pts, 7.0), Line { dashed: e.style.dashed, ..solid });
+        self.path(round_corners(&pts, 10.0), Line { dashed: e.style.dashed, ..solid });
         self.out.append(&mut heads);
     }
 
@@ -702,7 +702,7 @@ impl Builder<'_> {
         let lh = size * 1.25;
         let w = lines.iter().map(|l| text_width(l, size, false)).fold(0.0, f32::max);
         let plate = Rect::from_center_size(r.label_at, vec2(w + 8.0, lh * lines.len() as f32 + 2.0));
-        self.rect(plate, 3.0, Some(self.theme.bg.gamma_multiply(0.92)), None);
+        self.rect(plate, 6.0, Some(self.theme.bg.gamma_multiply(0.92)), None);
         let fg = e.style.text.map_or(self.theme.fg, Rgb::color);
         let top = r.label_at.y - lh * (lines.len() as f32 - 1.0) / 2.0;
         for (i, l) in lines.into_iter().enumerate() {

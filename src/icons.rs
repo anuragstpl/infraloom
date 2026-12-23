@@ -234,8 +234,8 @@ fn pretty(file: &str) -> String {
     s.replace(['-', '_'], " ").split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-pub const FONT: &[u8] = include_bytes!("../assets/fonts/IBMPlexSans-Regular.ttf");
-pub const FONT_BOLD: &[u8] = include_bytes!("../assets/fonts/IBMPlexSans-SemiBold.ttf");
+pub const FONT: &[u8] = include_bytes!("../assets/fonts/Geist-Regular.ttf");
+pub const FONT_BOLD: &[u8] = include_bytes!("../assets/fonts/Geist-SemiBold.ttf");
 
 /// Parser options that never touch the file system or network for linked images.
 pub fn safe_options() -> usvg::Options<'static> {
@@ -252,12 +252,12 @@ pub fn text_options() -> usvg::Options<'static> {
         db.load_system_fonts();
         db.load_font_data(FONT.to_vec());
         db.load_font_data(FONT_BOLD.to_vec());
-        db.set_sans_serif_family("IBM Plex Sans");
+        db.set_sans_serif_family("Geist");
         Arc::new(db)
     });
     let mut o = safe_options();
     o.fontdb = db.clone();
-    o.font_family = "IBM Plex Sans".into();
+    o.font_family = "Geist".into();
     o
 }
 

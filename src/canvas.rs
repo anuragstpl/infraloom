@@ -9,7 +9,7 @@ use crate::scene::{self, HAlign, Prim, Theme};
 use eframe::egui::{self, pos2, vec2, Align2, Color32, CornerRadius, FontFamily, FontId, Key, PointerButton, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2};
 use std::collections::{HashMap, HashSet};
 
-pub const ACCENT: Color32 = Color32::from_rgb(13, 114, 133);
+pub const ACCENT: Color32 = Color32::from_rgb(10, 124, 136);
 
 #[derive(Clone, Copy)]
 pub struct View {
@@ -74,6 +74,7 @@ impl Textures {
             .entry((key.to_string(), c, size))
             .or_insert_with(|| {
                 let svg = match glyph {
+                    Some(_) if key == "logo" => include_str!("../assets/logo.svg").to_string(),
                     Some(c) => icons::glyph_svg(key, c),
                     None => packs.icons.get(key)?.svg.clone(),
                 };
@@ -297,9 +298,9 @@ impl App {
     fn grid(&self, p: &egui::Painter, area: Rect, t: Theme) {
         let mut step = 20.0;
         while step * self.view.zoom < 14.0 {
-            step *= 5.0;
+            step *= 2.0;
         }
-        let c = if t.dark { Color32::from_rgb(44, 51, 63) } else { Color32::from_rgb(218, 224, 232) };
+        let c = if t.dark { Color32::from_rgb(38, 43, 52) } else { Color32::from_rgb(214, 219, 227) };
         let o = self.view.origin;
         let mut x = (o.x / step).floor() * step;
         while (x - o.x) * self.view.zoom < area.width() {
@@ -615,7 +616,7 @@ impl App {
     fn overlays(&mut self, ui: &egui::Ui, p: &egui::Painter, area: Rect, resp: &egui::Response) {
         let v = self.view;
         let page = &self.doc.pages[self.page_no];
-        let accent = if self.settings.dark { Color32::from_rgb(64, 192, 214) } else { ACCENT };
+        let accent = if self.settings.dark { Color32::from_rgb(60, 199, 214) } else { ACCENT };
         for r in &self.routes {
             if page.edges.get(r.edge).is_some_and(|e| self.sel_edges.contains(&e.id)) {
                 let q: Vec<Pos2> = r.pts.iter().map(|x| v.to_screen(area, *x)).collect();
@@ -623,7 +624,7 @@ impl App {
             }
         }
         for n in page.nodes.iter().filter(|n| self.sel.contains(&n.id)) {
-            p.rect_stroke(v.rect(area, n.rect()).expand(3.0), 3.0, Stroke::new(1.6_f32, accent), StrokeKind::Middle);
+            p.rect_stroke(v.rect(area, n.rect()).expand(3.0), if n.is_box() { 12.0 * v.zoom + 3.0 } else { 10.0 }, Stroke::new(1.8_f32, accent), StrokeKind::Middle);
         }
         // Problems found by the design checks or the live comparison.
         let shown = page.stand_ins();
@@ -666,7 +667,7 @@ impl App {
         if self.sel.len() == 1 {
             if let Some(n) = page.node(self.sel.iter().next().unwrap()).filter(|n| !n.collapsed && !n.locked) {
                 for c in corners(v.rect(area, n.rect()).expand(3.0)) {
-                    p.rect(Rect::from_center_size(c, Vec2::splat(7.0)), 1.0, Color32::WHITE, Stroke::new(1.4_f32, accent), StrokeKind::Middle);
+                    p.rect(Rect::from_center_size(c, Vec2::splat(8.0)), 3.0, Color32::WHITE, Stroke::new(1.4_f32, accent), StrokeKind::Middle);
                 }
             }
         }
@@ -681,7 +682,7 @@ impl App {
         if let (Some(h), Drag::None) = (&self.hover, &self.drag) {
             if let Some(n) = page.node(h).filter(|_| resp.hovered()) {
                 for c in self.ports(v.rect(area, n.rect())) {
-                    p.circle(c, 5.0, accent, Stroke::new(1.5_f32, Color32::WHITE));
+                    p.circle(c, 5.0, Color32::WHITE, Stroke::new(2.0_f32, accent));
                 }
             }
         }
@@ -699,7 +700,7 @@ impl App {
                     p.arrow(v.rect(area, n.rect()).center(), at - v.rect(area, n.rect()).center(), Stroke::new(2.0_f32, accent));
                 }
                 if let Some(t) = self.node_at(v.to_page(area, at), false).filter(|t| t != from).and_then(|t| page.node(&t)) {
-                    p.rect_stroke(v.rect(area, t.rect()).expand(5.0), 5.0, Stroke::new(2.5_f32, accent), StrokeKind::Middle);
+                    p.rect_stroke(v.rect(area, t.rect()).expand(5.0), 12.0, Stroke::new(2.5_f32, accent), StrokeKind::Middle);
                 }
             }
             Drag::Move { .. } => {
@@ -711,7 +712,7 @@ impl App {
                     }
                     let c = if n.is_box() { n.rect().min + vec2(12.0, 12.0) } else { n.rect().center() };
                     if let Some(t) = page.container_at(c, &skip).filter(|t| n.parent.as_ref() != Some(t)).and_then(|t| page.node(&t)) {
-                        p.rect_stroke(v.rect(area, t.rect()), 5.0, Stroke::new(2.5_f32, accent), StrokeKind::Middle);
+                        p.rect_stroke(v.rect(area, t.rect()), 12.0 * v.zoom, Stroke::new(2.5_f32, accent), StrokeKind::Middle);
                     }
                 }
             }
@@ -732,7 +733,7 @@ impl App {
         }
         let t = self.theme();
         let p = ui.painter_at(r.expand(2.0));
-        p.rect(r, 4.0, t.surface.gamma_multiply(0.94), Stroke::new(1.0_f32, t.line.gamma_multiply(0.5)), StrokeKind::Inside);
+        p.rect(r, 10.0, t.surface, Stroke::new(1.0_f32, crate::app::look(t.dark).line), StrokeKind::Inside);
         let page = self.page();
         let shown = page.stand_ins();
         for n in page.nodes.iter().filter(|n| shown[&n.id] == n.id) {

@@ -62,7 +62,7 @@ pub fn svg(page: &Page, theme: Theme, packs: &Packs, background: bool) -> Result
     }
     let b = b.expand(28.0);
     let mut o = format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w:.0}" height="{h:.0}" viewBox="{:.1} {:.1} {w:.1} {h:.1}" font-family="'IBM Plex Sans','Segoe UI',Helvetica,Arial,sans-serif">"#,
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w:.0}" height="{h:.0}" viewBox="{:.1} {:.1} {w:.1} {h:.1}" font-family="'Geist','Segoe UI',Helvetica,Arial,sans-serif">"#,
         b.left(),
         b.top(),
         w = b.width(),

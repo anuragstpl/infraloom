@@ -19,6 +19,8 @@ the result on the diagram.
 
 - **Windows:** download the zip from [Releases](https://github.com/anuragstpl/infraloom/releases), unpack it and start
   `infraloom.exe`. The build is unsigned, so SmartScreen may ask you to confirm the first time.
+- **Linux (x86-64):** download the tar.gz from the same page, unpack it and run `./infraloom`. It needs glibc 2.39 or
+  newer (Ubuntu 24.04), and `xdg-desktop-portal` for the file dialogs.
 - **From source** (Windows, macOS, Linux): install Rust 1.88 or newer, then
 
   ```
@@ -27,11 +29,11 @@ the result on the diagram.
   cargo run --release
   ```
 
-  On Linux you also need `libdbus-1-dev` and `pkg-config`, plus `xdg-desktop-portal` for the file dialogs.
+  On Linux, building also needs `libdbus-1-dev` and `pkg-config`.
 
 ## Status
 
-Version 0.2.1 is an early release. The automated tests use simulated cloud accounts, panels and AI replies. Signing in to a
+Version 0.3.0 is an early release. The automated tests use simulated cloud accounts, panels and AI replies. Signing in to a
 real Azure account has worked; importing from real Azure, AWS, cPanel and Plesk accounts still needs wider testing. Please
 [open an issue](https://github.com/anuragstpl/infraloom/issues) with the error text if something fails, and leave out account
 numbers, keys and resource ids.
@@ -48,7 +50,9 @@ numbers, keys and resource ids.
 | **Checks** | Offline rules for overlapping or invalid address ranges, exposed databases, single points of failure, missing WAF or encryption, and credentials left in text. |
 | **Formats** | Opens draw.io files. Exports PNG, SVG, draw.io, Mermaid, a Terraform starting point, and its own diagram-as-code. |
 
-![The editor with an Azure hub and spoke template](docs/editor.png)
+| Light | Dark |
+|---|---|
+| ![The editor with an Azure hub and spoke template](docs/editor.png) | ![The same page in the dark theme](docs/dark.png) |
 
 | AWS three-tier template | Kubernetes template |
 |---|---|

@@ -1,6 +1,6 @@
 [package]
 name = "infraloom"
-version = "0.2.1"
+version = "0.3.0"
 edition = "2021"
 rust-version = "1.88"
 description = "Desktop editor for cloud, network and software architecture diagrams, with AI chat and live AWS/Azure validation"

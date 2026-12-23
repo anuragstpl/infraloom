@@ -1,5 +1,6 @@
 //! Everything around the canvas: menus, component library, side tabs, dialogs.
 use crate::app::{After, App, ChatItem, Dialog, Proposal, ScanMsg, Tab};
+use crate::app::look;
 use crate::canvas::{self, bold, ACCENT};
 use crate::catalog::{self, Shape, LIBRARIES};
 use crate::checks::Level;
@@ -34,7 +35,130 @@ fn primary(s: &str) -> egui::Button<'static> {
     egui::Button::new(RichText::new(s.to_string()).font(bold(13.0)).color(Color32::WHITE)).fill(ACCENT)
 }
 
+fn tick(ui: &mut egui::Ui, on: &mut bool, text: &str) -> egui::Response {
+    let g = ui.painter().layout(text.to_string(), egui::FontId::proportional(13.0), ui.visuals().text_color(), (ui.available_width() - 28.0).max(60.0));
+    let (r, mut resp) = ui.allocate_exact_size(vec2(if text.is_empty() { 18.0 } else { 26.0 + g.size().x }, g.size().y.max(24.0)), Sense::click());
+    if resp.clicked() {
+        *on = !*on;
+        resp.mark_changed();
+    }
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, *on, text));
+    let b = Rect::from_center_size(pos2(r.left() + 9.0, r.center().y), vec2(18.0, 18.0));
+    let edge = if resp.hovered() || resp.has_focus() { ACCENT } else { ui.visuals().widgets.inactive.bg_fill };
+    ui.painter().rect(b, 5.0, if *on { ACCENT } else { Color32::TRANSPARENT }, Stroke::new(1.5_f32, if *on { ACCENT } else { edge }), StrokeKind::Inside);
+    if *on {
+        let c = b.center();
+        ui.painter().add(egui::Shape::line(vec![c + vec2(-4.0, 0.2), c + vec2(-1.2, 3.0), c + vec2(4.2, -3.0)], Stroke::new(1.8_f32, Color32::WHITE)));
+    }
+    ui.painter().galley(pos2(r.left() + 26.0, r.center().y - g.size().y / 2.0), g, Color32::WHITE);
+    resp
+}
+fn field(s: &mut dyn egui::TextBuffer) -> egui::TextEdit<'_> {
+    egui::TextEdit::singleline(s).margin(egui::Margin::symmetric(10, 6))
+}
+fn chevron(ui: &egui::Ui, r: Rect, v: &egui::style::WidgetVisuals, _open: bool) {
+    arrow(ui, r.center(), 1.0, v.fg_stroke.color);
+}
+fn fold(ui: &mut egui::Ui, open: f32, r: &egui::Response) {
+    arrow(ui, r.rect.center(), open, ui.visuals().weak_text_color());
+}
+/// A chevron that points right at 0 and down at 1.
+fn arrow(ui: &egui::Ui, c: Pos2, open: f32, ink: Color32) {
+    let rot = egui::emath::Rot2::from_angle((open - 1.0) * std::f32::consts::FRAC_PI_2);
+    let pts = [vec2(-4.0, -2.0), vec2(0.0, 2.0), vec2(4.0, -2.0)].map(|p| c + rot * p);
+    ui.painter().add(egui::Shape::line(pts.to_vec(), Stroke::new(1.6_f32, ink)));
+}
+
+/// A row of choices where the current one is raised.
+fn segmented<T: PartialEq + Copy>(ui: &mut egui::Ui, id: &str, dark: bool, now: &mut T, items: &[(T, &str)]) {
+    let l = look(dark);
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::hover());
+    ui.painter().rect_filled(r, 10.0, l.field);
+    let inner = r.shrink(3.0);
+    let mut size = 12.5;
+    let mut w: Vec<f32> = items.iter().map(|i| scene::text_width(i.1, size, true)).collect();
+    let sum: f32 = w.iter().sum();
+    if sum + 6.0 * items.len() as f32 > inner.width() {
+        let k = ((inner.width() - 6.0 * items.len() as f32) / sum).max(0.8);
+        size *= k;
+        w.iter_mut().for_each(|x| *x *= k);
+    }
+    let pad = (inner.width() - w.iter().sum::<f32>()) / items.len() as f32;
+    let mut x = inner.left();
+    for ((v, t), w) in items.iter().zip(w) {
+        let c = Rect::from_min_size(pos2(x, inner.top()), vec2(w + pad, inner.height()));
+        x += w + pad;
+        let resp = ui.interact(c, ui.id().with((id, t)), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, now == v, *t));
+        if resp.clicked() {
+            *now = *v;
+        }
+        let on = now == v;
+        if on {
+            ui.painter().add(egui::Shadow { offset: [0, 1], blur: 4, spread: 0, color: Color32::from_black_alpha(if dark { 90 } else { 28 }) }.as_shape(c, 8));
+            ui.painter().rect_filled(c, 8.0, if dark { l.hover } else { l.surface });
+        }
+        if resp.has_focus() {
+            ui.painter().rect_stroke(c, 8.0, Stroke::new(1.5_f32, l.accent), StrokeKind::Inside);
+        }
+        ui.painter().text(c.center(), egui::Align2::CENTER_CENTER, t, if on { bold(size) } else { egui::FontId::proportional(size) }, if on || resp.hovered() { l.ink } else { l.muted });
+    }
+}
+
 impl App {
+    /// The raised surface that panels sit on.
+    fn surface(&self) -> egui::Frame {
+        let l = look(self.settings.dark);
+        egui::Frame::new().fill(l.surface).corner_radius(14).stroke(Stroke::new(1.0_f32, l.line)).shadow(l.shadow)
+    }
+    fn gutter(&self, left: i8, right: i8, top: i8, bottom: i8) -> egui::Frame {
+        egui::Frame::new().fill(look(self.settings.dark).canvas).inner_margin(egui::Margin { left, right, top, bottom })
+    }
+    fn glyph(&mut self, ui: &egui::Ui, name: &str, r: Rect, c: Color32) {
+        let prim = [scene::Prim::Glyph { rect: r, name: name.into(), color: Rgb(c.r(), c.g(), c.b()) }];
+        canvas::paint(ui.painter(), &prim, Pos2::ZERO, Pos2::ZERO, 1.0, &mut self.tex, &self.packs);
+    }
+    /// A square button with an icon.
+    fn tool(&mut self, ui: &mut egui::Ui, name: &str, hint: &str, on: bool) -> bool {
+        let l = look(self.settings.dark);
+        let (r, resp) = ui.allocate_exact_size(vec2(30.0, 30.0), if on { Sense::click() } else { Sense::hover() });
+        if on && resp.hovered() {
+            ui.painter().rect_filled(r, 8.0, l.field);
+        }
+        let c = if !on { l.muted.lerp_to_gamma(l.surface, 0.55) } else if resp.hovered() { l.ink } else { l.muted };
+        self.glyph(ui, name, Rect::from_center_size(r.center(), vec2(17.0, 17.0)), c);
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, on, hint));
+        resp.on_hover_text(hint).clicked()
+    }
+    /// A button with an icon and a label.
+    fn labelled(&mut self, ui: &mut egui::Ui, name: &str, text: &str, hint: &str, solid: bool) -> egui::Response {
+        let l = look(self.settings.dark);
+        let w = scene::text_width(text, 13.0, true) + 46.0;
+        let (r, resp) = ui.allocate_exact_size(vec2(w, 32.0), Sense::click());
+        let (bg, fg) = match (solid, resp.hovered()) {
+            (true, h) => (if h { ACCENT.lerp_to_gamma(Color32::BLACK, 0.12) } else { ACCENT }, Color32::WHITE),
+            (false, h) => (if h { l.hover } else { l.field }, l.ink),
+        };
+        ui.painter().rect_filled(r, 9.0, bg);
+        self.glyph(ui, name, Rect::from_center_size(pos2(r.left() + 20.0, r.center().y), vec2(16.0, 16.0)), fg);
+        ui.painter().text(pos2(r.left() + 34.0, r.center().y), egui::Align2::LEFT_CENTER, text, bold(13.0), fg);
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, text));
+        if hint.is_empty() { resp } else { resp.on_hover_text(hint) }
+    }
+
+    /// A full-width action with an icon, for the assistant.
+    fn wide(&mut self, ui: &mut egui::Ui, name: &str, text: &str, hint: &str) -> egui::Response {
+        let l = look(self.settings.dark);
+        let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 38.0), Sense::click());
+        let on = ui.is_enabled();
+        ui.painter().rect(r, 10.0, if on { l.tint } else { l.field }, Stroke::new(1.2_f32, if on && resp.hovered() { l.accent } else { Color32::TRANSPARENT }), StrokeKind::Inside);
+        let ink = if on { l.ink } else { l.muted };
+        self.glyph(ui, name, Rect::from_center_size(pos2(r.left() + 21.0, r.center().y), vec2(17.0, 17.0)), if on { l.accent } else { l.muted });
+        ui.painter().text(pos2(r.left() + 38.0, r.center().y), egui::Align2::LEFT_CENTER, text, bold(13.0), ink);
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, on, text));
+        resp.on_hover_text(hint)
+    }
+
     /// Collect results from background threads.
     pub fn poll(&mut self, ctx: &egui::Context) {
         if let Some(r) = self.chat_rx.as_ref().and_then(|r| r.try_recv().ok()) {
@@ -225,8 +349,14 @@ impl App {
     }
 
     pub fn menu_bar(&mut self, ctx: &egui::Context) {
-        egui::TopBottomPanel::top("menu").show(ctx, |ui| {
-            egui::MenuBar::new().ui(ui, |ui| {
+        egui::TopBottomPanel::top("menu").show_separator_line(false).frame(self.gutter(10, 10, 10, 5)).show(ctx, |ui| {
+            self.surface().inner_margin(egui::Margin::symmetric(10, 6)).show(ui, |ui| egui::MenuBar::new().ui(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                ui.spacing_mut().item_spacing.x = 4.0;
+                ui.spacing_mut().button_padding.x = 9.0;
+                let (r, _) = ui.allocate_exact_size(vec2(28.0, 32.0), Sense::hover());
+                self.glyph(ui, "logo", Rect::from_center_size(r.center(), vec2(26.0, 26.0)), Color32::WHITE);
+                ui.add_space(6.0);
                 ui.menu_button("File", |ui| {
                     ui.set_min_width(230.0);
                     if ui.add(egui::Button::new("New").shortcut_text("Ctrl+N")).clicked() {
@@ -319,10 +449,10 @@ impl App {
                         self.view.zoom_at(self.area, c, k);
                     }
                     ui.separator();
-                    let mut ch = ui.checkbox(&mut self.settings.grid, "Grid").changed();
-                    ch |= ui.checkbox(&mut self.settings.snap, "Snap and guides").changed();
-                    ch |= ui.checkbox(&mut self.settings.minimap, "Minimap").changed();
-                    if ui.checkbox(&mut self.settings.dark, "Dark theme").changed() {
+                    let mut ch = tick(ui, &mut self.settings.grid, "Grid").changed();
+                    ch |= tick(ui, &mut self.settings.snap, "Snap and guides").changed();
+                    ch |= tick(ui, &mut self.settings.minimap, "Minimap").changed();
+                    if tick(ui, &mut self.settings.dark, "Dark theme").changed() {
                         crate::app::apply_style(ctx, self.settings.dark);
                         ch = true;
                     }
@@ -362,25 +492,42 @@ impl App {
                         self.dialog = Dialog::About;
                     }
                 });
-                ui.separator();
-                if ui.button("Templates").clicked() {
-                    self.open_templates();
-                }
-                if ui.button("Auto-layout").on_hover_text("Arrange everything, left to right (Ctrl+L)").clicked() {
-                    self.arrange(Direction::Right);
-                }
-                ui.menu_button("Export", |ui| {
-                    for (l, k) in [("PNG", "png"), ("SVG", "svg"), ("draw.io", "drawio"), ("Mermaid", "mmd"), ("Terraform", "tf")] {
-                        if ui.button(l).clicked() {
-                            self.export(k);
-                        }
-                    }
-                });
                 if self.icons_rx.is_some() {
                     ui.spinner();
                     ui.label("Downloading icons");
                 }
-            });
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.spacing_mut().item_spacing.x = 6.0;
+                    let ex = self.labelled(ui, "upload", "Export", "", true);
+                    egui::Popup::menu(&ex).show(|ui| {
+                        ui.set_min_width(150.0);
+                        for (l, k) in [("PNG", "png"), ("SVG", "svg"), ("draw.io", "drawio"), ("Mermaid", "mmd"), ("Terraform", "tf")] {
+                            if ui.button(l).clicked() {
+                                self.export(k);
+                            }
+                        }
+                    });
+                    if self.labelled(ui, "wand-sparkles", "Auto-layout", "Arrange everything, left to right (Ctrl+L)", false).clicked() {
+                        self.arrange(Direction::Right);
+                    }
+                    if self.labelled(ui, "layout-template", "Templates", "", false).clicked() {
+                        self.open_templates();
+                    }
+                    ui.add_space(4.0);
+                    let dark = self.settings.dark;
+                    if self.tool(ui, if dark { "sun" } else { "moon" }, if dark { "Light theme" } else { "Dark theme" }, true) {
+                        self.settings.dark = !dark;
+                        crate::app::apply_style(ctx, !dark);
+                        self.settings.save();
+                    }
+                    if self.tool(ui, "redo-2", "Redo (Ctrl+Y)", self.history.can_redo()) {
+                        self.redo();
+                    }
+                    if self.tool(ui, "undo-2", "Undo (Ctrl+Z)", self.history.can_undo()) {
+                        self.undo();
+                    }
+                });
+            }));
         });
     }
 
@@ -405,8 +552,10 @@ impl App {
     }
 
     pub fn status_bar(&mut self, ctx: &egui::Context) {
-        egui::TopBottomPanel::bottom("status").show(ctx, |ui| {
-            ui.horizontal(|ui| {
+        egui::TopBottomPanel::bottom("status").show_separator_line(false).frame(self.gutter(10, 10, 5, 10)).show(ctx, |ui| {
+            self.surface().inner_margin(egui::Margin::symmetric(8, 5)).show(ui, |ui| ui.horizontal(|ui| {
+                ui.set_min_width(ui.available_width());
+                ui.spacing_mut().item_spacing.x = 4.0;
                 let mut act: Option<(&str, usize)> = None;
                 for i in 0..self.doc.pages.len() {
                     let r = ui.selectable_label(i == self.page_no, &self.doc.pages[i].name);
@@ -415,7 +564,7 @@ impl App {
                     }
                     r.context_menu(|ui| {
                         ui.label("Page name");
-                        if ui.text_edit_singleline(&mut self.doc.pages[i].name).changed() {
+                        if ui.add(field(&mut self.doc.pages[i].name).desired_width(f32::INFINITY)).changed() {
                             self.touch();
                         }
                         if ui.button("Duplicate page").clicked() {
@@ -426,7 +575,7 @@ impl App {
                         }
                     });
                 }
-                if ui.button("+").on_hover_text("Add a page").clicked() {
+                if self.tool(ui, "plus", "Add a page", true) {
                     act = Some(("add", 0));
                 }
                 match act {
@@ -463,34 +612,36 @@ impl App {
                     _ => {}
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.button("+").on_hover_text("Zoom in").clicked() {
+                    if self.tool(ui, "plus", "Zoom in", true) {
                         self.view.zoom_at(self.area, self.area.center(), 1.2);
                     }
-                    if ui.button(format!("{:.0}%", self.view.zoom * 100.0)).on_hover_text("Fit to window (Ctrl+0)").clicked() {
+                    if ui.add_sized([52.0, 28.0], egui::Button::new(format!("{:.0}%", self.view.zoom * 100.0)).frame_when_inactive(false)).on_hover_text("Fit to window (Ctrl+0)").clicked() {
                         self.fit_next = true;
                     }
-                    if ui.button("−").on_hover_text("Zoom out").clicked() {
+                    if self.tool(ui, "minus", "Zoom out", true) {
                         self.view.zoom_at(self.area, self.area.center(), 1.0 / 1.2);
                     }
-                    ui.separator();
+                    ui.add_space(8.0);
                     let (e, w) = (self.issues.iter().filter(|i| i.level == Level::Error).count(), self.issues.iter().filter(|i| i.level == Level::Warning).count());
                     let t = if e + w == 0 { RichText::new("No design problems").color(GREEN) } else { RichText::new(format!("{}, {}", count(e, "error"), count(w, "warning"))).color(if e > 0 { RED } else { AMBER }) };
                     if ui.add(egui::Label::new(t).sense(Sense::click())).on_hover_text("Open the design checks").clicked() {
                         self.tab = Tab::Checks;
                     }
-                    ui.separator();
+                    ui.add_space(12.0);
                     ui.weak(format!("{}, {}", count(self.page().nodes.len(), "component"), count(self.page().edges.len(), "connector")));
                 });
-            });
+            }));
         });
     }
 
     // ---- component library ----
 
     pub fn library_panel(&mut self, ctx: &egui::Context) {
-        egui::SidePanel::left("library").default_width(252.0).width_range(200.0..=420.0).show(ctx, |ui| {
-            ui.add_space(6.0);
-            let r = ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("Search all components").desired_width(f32::INFINITY));
+        egui::SidePanel::left("library").default_width(282.0).width_range(230.0..=440.0).show_separator_line(false).frame(self.gutter(10, 5, 5, 5)).show(ctx, |ui| {
+            self.surface().inner_margin(12).show(ui, |ui| { ui.set_min_size(ui.available_size());
+            let r = ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("Search all components").desired_width(f32::INFINITY).margin(egui::Margin { left: 32, right: 10, top: 8, bottom: 8 }));
+            let muted = look(self.settings.dark).muted;
+            self.glyph(ui, "search", Rect::from_center_size(pos2(r.rect.left() + 18.0, r.rect.center().y), vec2(15.0, 15.0)), muted);
             if std::mem::take(&mut self.focus_search) {
                 r.request_focus();
             }
@@ -499,13 +650,12 @@ impl App {
             }
             let q = self.search.trim().to_string();
             if q.is_empty() {
-                egui::ComboBox::from_id_salt("lib").width(ui.available_width() - 8.0).height(420.0).selected_text(LIBRARIES.iter().find(|l| l.0 == self.library).map_or("", |l| l.1)).show_ui(ui, |ui| {
+                egui::ComboBox::from_id_salt("lib").icon(chevron).width(ui.available_width()).height(420.0).selected_text(LIBRARIES.iter().find(|l| l.0 == self.library).map_or("", |l| l.1)).show_ui(ui, |ui| {
                     for (id, name) in LIBRARIES {
                         ui.selectable_value(&mut self.library, id.to_string(), *name);
                     }
                 });
             }
-            ui.separator();
             egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
                 if q.is_empty() {
                     let lib = self.library.clone();
@@ -516,7 +666,7 @@ impl App {
                         }
                     }
                     for (i, c) in cats.iter().enumerate() {
-                        egui::CollapsingHeader::new(strong(*c)).id_salt((&lib, c)).default_open(i < 3 || cats.len() < 5).show_unindented(ui, |ui| {
+                        egui::CollapsingHeader::new(strong(*c)).id_salt((&lib, c)).default_open(i < 3 || cats.len() < 5).icon(fold).show_unindented(ui, |ui| {
                             let items: Vec<(String, String)> = catalog::all().iter().filter(|k| k.library == lib && k.category == *c).map(|k| (k.id.into(), k.name.into())).collect();
                             self.tiles(ui, &items);
                         });
@@ -525,9 +675,9 @@ impl App {
                     if !extra.is_empty() {
                         ui.add_space(6.0);
                         let total: usize = extra.values().map(Vec::len).sum();
-                        egui::CollapsingHeader::new(strong(format!("All other official icons ({total})"))).id_salt((&lib, "extra")).show(ui, |ui| {
+                        egui::CollapsingHeader::new(strong(format!("All other official icons ({total})"))).id_salt((&lib, "extra")).icon(fold).show(ui, |ui| {
                             for (c, items) in extra {
-                                egui::CollapsingHeader::new(format!("{c} ({})", items.len())).id_salt((&lib, "x", &c)).show_unindented(ui, |ui| self.tiles(ui, &items));
+                                egui::CollapsingHeader::new(format!("{c} ({})", items.len())).id_salt((&lib, "x", &c)).icon(fold).show_unindented(ui, |ui| self.tiles(ui, &items));
                             }
                         });
                     }
@@ -557,6 +707,7 @@ impl App {
                     }
                 }
             });
+            });
         });
     }
 
@@ -577,8 +728,8 @@ impl App {
 
     fn tiles(&mut self, ui: &mut egui::Ui, items: &[(String, String)]) {
         let w = ui.available_width();
-        let cols = (w / 66.0).floor().max(2.0) as usize;
-        let cell = vec2(w / cols as f32, 66.0);
+        let cols = (w / 76.0).floor().max(2.0) as usize;
+        let cell = vec2(w / cols as f32, 80.0);
         let theme = self.theme();
         for row in items.chunks(cols) {
             let (r, _) = ui.allocate_exact_size(vec2(w, cell.y), Sense::hover());
@@ -586,21 +737,21 @@ impl App {
                 continue;
             }
             for (i, (kind, name)) in row.iter().enumerate() {
-                let c = Rect::from_min_size(r.min + vec2(i as f32 * cell.x, 0.0), cell).shrink(1.5);
+                let c = Rect::from_min_size(r.min + vec2(i as f32 * cell.x, 0.0), cell).shrink(2.0);
                 let resp = ui.interact(c, ui.id().with(("tile", kind)), Sense::click_and_drag());
                 if resp.hovered() {
-                    ui.painter().rect_filled(c, 5.0, ui.visuals().widgets.hovered.weak_bg_fill);
+                    ui.painter().rect_filled(c, 10.0, look(self.settings.dark).field);
                 }
                 let shape = catalog::shape_of(kind);
-                let s = if shape == Shape::Icon { vec2(34.0, 34.0) } else { vec2(44.0, 31.0) };
+                let s = if shape == Shape::Icon { vec2(36.0, 36.0) } else { vec2(46.0, 33.0) };
                 let mut b = scene::Builder { theme, packs: &self.packs, out: vec![] };
-                b.preview(kind, Rect::from_center_size(pos2(c.center().x, c.top() + 21.0), s));
+                b.preview(kind, Rect::from_center_size(pos2(c.center().x, c.top() + 26.0), s));
                 let prims = b.out;
                 let p = ui.painter_at(c);
                 canvas::paint(&p, &prims, Pos2::ZERO, Pos2::ZERO, 1.0, &mut self.tex, &self.packs);
-                let lines = scene::wrap(name, 9.5, false, c.width() - 2.0, 2);
+                let lines = scene::wrap(name, 10.5, false, c.width() - 2.0, 2);
                 for (j, l) in lines.iter().enumerate() {
-                    p.text(pos2(c.center().x, c.top() + 45.0 + j as f32 * 11.0), egui::Align2::CENTER_CENTER, l, egui::FontId::proportional(9.5), theme.fg);
+                    p.text(pos2(c.center().x, c.top() + 53.5 + j as f32 * 12.0), egui::Align2::CENTER_CENTER, l, egui::FontId::proportional(10.5), theme.fg);
                 }
                 if resp.drag_started() {
                     self.new_kind = Some(kind.clone());
@@ -620,15 +771,10 @@ impl App {
     // ---- side tabs ----
 
     pub fn side_panel(&mut self, ctx: &egui::Context) {
-        egui::SidePanel::right("side").default_width(330.0).width_range(280.0..=620.0).show(ctx, |ui| {
+        egui::SidePanel::right("side").default_width(362.0).width_range(320.0..=640.0).show_separator_line(false).frame(self.gutter(5, 10, 5, 5)).show(ctx, |ui| {
+            self.surface().inner_margin(12).show(ui, |ui| { ui.set_min_size(ui.available_size());
+            segmented(ui, "tabs", self.settings.dark, &mut self.tab, &[(Tab::Properties, "Properties"), (Tab::Assistant, "Assistant"), (Tab::Checks, "Checks"), (Tab::Cloud, "Cloud"), (Tab::Code, "Code")]);
             ui.add_space(4.0);
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 3.0;
-                for (t, l) in [(Tab::Properties, "Properties"), (Tab::Assistant, "Assistant"), (Tab::Checks, "Checks"), (Tab::Cloud, "Cloud"), (Tab::Code, "Code")] {
-                    ui.selectable_value(&mut self.tab, t, l);
-                }
-            });
-            ui.separator();
             match self.tab {
                 Tab::Properties => self.properties(ui),
                 Tab::Assistant => self.assistant(ui),
@@ -636,6 +782,7 @@ impl App {
                 Tab::Cloud => self.cloud_tab(ui),
                 Tab::Code => self.code_tab(ui),
             }
+            });
         });
     }
 
@@ -664,7 +811,7 @@ impl App {
             }
             ui.label(strong("Page"));
             let no = self.page_no;
-            if ui.text_edit_singleline(&mut self.doc.pages[no].name).changed() {
+            if ui.add(field(&mut self.doc.pages[no].name).desired_width(f32::INFINITY)).changed() {
                 self.touch();
             }
             ui.add_space(8.0);
@@ -689,7 +836,7 @@ impl App {
             });
         });
         ui.label("Name");
-        ui.add(egui::TextEdit::multiline(&mut n.label).desired_rows(1).desired_width(f32::INFINITY));
+        ui.add(egui::TextEdit::multiline(&mut n.label).margin(egui::Margin::symmetric(10, 6)).desired_rows(1).desired_width(f32::INFINITY));
         let vector = catalog::shape_of(&n.kind) == Shape::Vector;
         if vector {
             ui.label(match n.kind.as_str() {
@@ -697,7 +844,7 @@ impl App {
                 "uml.class" | "uml.interface" | "uml.enum" => "Members (--- draws a divider)",
                 _ => "Details",
             });
-            ui.add(egui::TextEdit::multiline(&mut n.body).desired_rows(3).desired_width(f32::INFINITY));
+            ui.add(egui::TextEdit::multiline(&mut n.body).margin(egui::Margin::symmetric(10, 6)).desired_rows(3).desired_width(f32::INFINITY));
             if n.body != before.body {
                 if let Some(h) = crate::layout::table_height(&n.kind, &n.body) {
                     n.h = n.h.max(h);
@@ -725,7 +872,7 @@ impl App {
                         drop = Some(k.clone());
                     }
                 });
-                if ui.add(egui::TextEdit::singleline(&mut v).desired_width(ui.available_width().max(150.0)).hint_text("not set")).changed() {
+                if ui.add(field(&mut v).desired_width(ui.available_width().max(150.0)).hint_text("not set")).changed() {
                     if v.is_empty() {
                         n.props.remove(k);
                     } else {
@@ -741,7 +888,7 @@ impl App {
         ui.horizontal(|ui| {
             let mem = ui.id().with("newprop");
             let mut s: String = ui.data(|d| d.get_temp(mem)).unwrap_or_default();
-            let r = ui.add(egui::TextEdit::singleline(&mut s).hint_text("Add a setting, e.g. owner").desired_width(170.0));
+            let r = ui.add(field(&mut s).hint_text("Add a setting, e.g. owner").desired_width(170.0));
             let go = ui.button("Add").clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)));
             let key = s.split_whitespace().collect::<Vec<_>>().join("_").replace(['=', '"', '{', '}', '#'], "").to_lowercase();
             if go && !key.is_empty() {
@@ -783,16 +930,16 @@ impl App {
             }
         });
         if vector || n.is_box() {
-            ui.checkbox(&mut n.style.dashed, "Dashed outline");
+            tick(ui, &mut n.style.dashed, "Dashed outline");
         }
-        ui.checkbox(&mut n.locked, "Lock position");
+        tick(ui, &mut n.locked, "Lock position");
         if n.is_box() && ui.button(if n.collapsed { "Expand" } else { "Collapse to a single tile" }).clicked() {
             n.collapsed = !n.collapsed;
         }
         if let Some(k) = catalog::get(&n.kind) {
             ui.horizontal(|ui| {
                 ui.label("Change to");
-                egui::ComboBox::from_id_salt("kind").selected_text(k.name).height(320.0).show_ui(ui, |ui| {
+                egui::ComboBox::from_id_salt("kind").icon(chevron).selected_text(k.name).height(320.0).show_ui(ui, |ui| {
                     for o in catalog::all().iter().filter(|o| o.library == k.library && o.shape == k.shape) {
                         if ui.selectable_label(o.id == n.kind, o.name).clicked() {
                             if n.label == k.name {
@@ -827,10 +974,10 @@ impl App {
         let name = |s: &str| self.doc.pages[no].node(s).map(|n| n.label.clone()).unwrap_or_default();
         ui.label(strong(format!("{} → {}", name(&e.from), name(&e.to))));
         ui.label("Label");
-        ui.add(egui::TextEdit::singleline(&mut e.label).hint_text("e.g. HTTPS 443").desired_width(f32::INFINITY));
+        ui.add(field(&mut e.label).hint_text("e.g. HTTPS 443").desired_width(f32::INFINITY));
         egui::Grid::new("edge").num_columns(2).show(ui, |ui| {
             ui.label("Line");
-            egui::ComboBox::from_id_salt("routing").selected_text(format!("{:?}", e.routing)).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("routing").icon(chevron).selected_text(format!("{:?}", e.routing)).show_ui(ui, |ui| {
                 for r in [Routing::Orthogonal, Routing::Straight, Routing::Curved] {
                     ui.selectable_value(&mut e.routing, r, format!("{r:?}"));
                 }
@@ -845,7 +992,7 @@ impl App {
                 Arrow::Diamond => "Composition (UML)",
                 Arrow::Many => "One to many (ER)",
             };
-            egui::ComboBox::from_id_salt("arrow").selected_text(l(e.arrow)).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("arrow").icon(chevron).selected_text(l(e.arrow)).show_ui(ui, |ui| {
                 for a in [Arrow::End, Arrow::Both, Arrow::None, Arrow::Hollow, Arrow::Diamond, Arrow::Many] {
                     ui.selectable_value(&mut e.arrow, a, l(a));
                 }
@@ -859,7 +1006,7 @@ impl App {
             }
             ui.end_row();
         });
-        ui.checkbox(&mut e.style.dashed, "Dashed");
+        tick(ui, &mut e.style.dashed, "Dashed");
         ui.horizontal(|ui| {
             if ui.button("Reverse").clicked() {
                 std::mem::swap(&mut e.from, &mut e.to);
@@ -985,7 +1132,7 @@ impl App {
             }
         });
         egui::TopBottomPanel::bottom("chat_input").frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(0, 8))).show_inside(ui, |ui| {
-            let r = ui.add_enabled(ready, egui::TextEdit::multiline(&mut self.chat_input).desired_rows(3).desired_width(f32::INFINITY).return_key(egui::KeyboardShortcut::new(egui::Modifiers::SHIFT, Key::Enter)).hint_text("Ask about this page, or describe what to change"));
+            let r = ui.add_enabled(ready, egui::TextEdit::multiline(&mut self.chat_input).margin(egui::Margin::symmetric(12, 10)).desired_rows(3).desired_width(f32::INFINITY).return_key(egui::KeyboardShortcut::new(egui::Modifiers::SHIFT, Key::Enter)).hint_text("Ask about this page, or describe what to change"));
             let enter = r.has_focus() && ui.input(|i| i.key_pressed(Key::Enter) && !i.modifiers.shift);
             ui.horizontal(|ui| {
                 if (ui.add_enabled(ready && self.chat_rx.is_none(), primary("Send")).clicked() || enter) && ready {
@@ -1027,7 +1174,7 @@ impl App {
             for (i, c) in self.chat.iter().enumerate() {
                 if c.msg.user {
                     let f = ui.visuals().selection.bg_fill;
-                    egui::Frame::new().fill(f).corner_radius(6).inner_margin(8).show(ui, |ui| {
+                    egui::Frame::new().fill(f).corner_radius(12).inner_margin(12).show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         ui.add(egui::Label::new(&c.msg.text).wrap());
                     });
@@ -1038,7 +1185,7 @@ impl App {
                     }
                     match &c.proposal {
                         Proposal::Pending(ops) => {
-                            egui::Frame::new().stroke(Stroke::new(1.2_f32, ACCENT)).corner_radius(6).inner_margin(9).show(ui, |ui| {
+                            egui::Frame::new().stroke(Stroke::new(1.5_f32, ACCENT)).corner_radius(12).inner_margin(12).show(ui, |ui| {
                                 ui.set_width(ui.available_width());
                                 ui.label(strong(count(ops.len(), "proposed change")));
                                 // Names of things added earlier in the same proposal are resolved by applying to a copy.
@@ -1103,13 +1250,8 @@ impl App {
     fn cloud_tab(&mut self, ui: &mut egui::Ui) {
         let busy = self.cloud.rx.is_some();
         let before = self.cloud.cloud;
-        ui.horizontal(|ui| {
-            ui.selectable_value(&mut self.cloud.cloud, Cloud::Aws, "AWS");
-            ui.selectable_value(&mut self.cloud.cloud, Cloud::Azure, "Azure");
-            ui.selectable_value(&mut self.cloud.cloud, Cloud::Cpanel, "cPanel");
-            ui.selectable_value(&mut self.cloud.cloud, Cloud::Plesk, "Plesk");
-        });
-        ui.add_space(2.0);
+        segmented(ui, "clouds", self.settings.dark, &mut self.cloud.cloud, &[(Cloud::Aws, "AWS"), (Cloud::Azure, "Azure"), (Cloud::Cpanel, "cPanel"), (Cloud::Plesk, "Plesk")]);
+        ui.add_space(4.0);
         if before != self.cloud.cloud {
             (self.cloud.accounts, self.cloud.account) = (vec![], String::new());
             (self.cloud.report, self.cloud.inventory, self.cloud.error) = (None, None, None);
@@ -1150,7 +1292,7 @@ impl App {
                         ui.label("This key's account");
                     } else {
                         let name = s.roles.get(self.cloud.aws_role).map_or("Choose one".into(), crate::aws::label);
-                        egui::ComboBox::from_id_salt("role").width(205.0).height(320.0).selected_text(name).show_ui(ui, |ui| {
+                        egui::ComboBox::from_id_salt("role").icon(chevron).width(205.0).height(320.0).selected_text(name).show_ui(ui, |ui| {
                             for (i, r) in s.roles.iter().enumerate() {
                                 ui.selectable_value(&mut self.cloud.aws_role, i, crate::aws::label(r)).on_hover_text(&r.account);
                             }
@@ -1158,7 +1300,7 @@ impl App {
                     }
                 } else if let (true, Some(az)) = (direct, self.cloud.azure.clone()) {
                     let name = az.subscriptions.iter().find(|s| s.id == self.cloud.account).map_or("Choose one", |s| s.name.as_str());
-                    egui::ComboBox::from_id_salt("sub").width(205.0).selected_text(name).show_ui(ui, |ui| {
+                    egui::ComboBox::from_id_salt("sub").icon(chevron).width(205.0).selected_text(name).show_ui(ui, |ui| {
                         for s in &az.subscriptions {
                             ui.selectable_value(&mut self.cloud.account, s.id.clone(), &s.name).on_hover_text(&s.id);
                         }
@@ -1166,7 +1308,7 @@ impl App {
                 } else {
                     ui.horizontal(|ui| {
                         let name = self.cloud.accounts.iter().find(|a| a.0 == self.cloud.account).map(|a| a.1.clone()).unwrap_or(if self.cloud.account.is_empty() { "CLI default".into() } else { self.cloud.account.clone() });
-                        egui::ComboBox::from_id_salt("acct").width(150.0).selected_text(name).show_ui(ui, |ui| {
+                        egui::ComboBox::from_id_salt("acct").icon(chevron).width(150.0).selected_text(name).show_ui(ui, |ui| {
                             ui.selectable_value(&mut self.cloud.account, String::new(), "CLI default");
                             for (id, n) in &self.cloud.accounts {
                                 ui.selectable_value(&mut self.cloud.account, id.clone(), n);
@@ -1192,14 +1334,14 @@ impl App {
                             self.settings.save();
                         }
                     } else {
-                        ui.add(egui::TextEdit::singleline(&mut self.cloud.region).hint_text("profile default, or ap-southeast-1").desired_width(210.0));
+                        ui.add(field(&mut self.cloud.region).hint_text("profile default, or ap-southeast-1").desired_width(210.0));
                     }
                 } else if direct {
                     ui.label("Resource group");
                     self.group_box(ui);
                 } else {
                     ui.label("Resource group");
-                    ui.add(egui::TextEdit::singleline(&mut self.cloud.group).hint_text("all").desired_width(210.0));
+                    ui.add(field(&mut self.cloud.group).hint_text("all").desired_width(210.0));
                 }
                 ui.end_row();
             });
@@ -1215,7 +1357,7 @@ impl App {
                 (self.cloud.accounts, self.cloud.account, self.cloud.error) = (vec![], String::new(), None);
             }
             if aws {
-                ui.checkbox(&mut self.cloud.hide_idle, "Leave out VPCs with nothing running in them");
+                tick(ui, &mut self.cloud.hide_idle, "Leave out VPCs with nothing running in them");
             }
             ui.horizontal(|ui| {
                 if ui.add(primary("Import to a new page")).clicked() {
@@ -1292,14 +1434,14 @@ impl App {
         }
         ui.weak("Your browser opens Microsoft's sign-in page. InfraLoom never sees your password, only reads from Azure, and forgets the sign-in when you close it.");
         ui.add_space(6.0);
-        egui::CollapsingHeader::new("Sign-in options").show(ui, |ui| {
+        egui::CollapsingHeader::new("Sign-in options").icon(fold).show(ui, |ui| {
             let mut ch = false;
             ui.label("Directory (tenant), if you use several");
-            ch |= ui.add(egui::TextEdit::singleline(&mut self.settings.azure_tenant).hint_text("contoso.com or directory ID").desired_width(f32::INFINITY)).changed();
+            ch |= ui.add(field(&mut self.settings.azure_tenant).hint_text("contoso.com or directory ID").desired_width(f32::INFINITY)).changed();
             ui.label("Application (client) ID");
-            ch |= ui.add(egui::TextEdit::singleline(&mut self.settings.azure_client).hint_text("Microsoft's shared developer client").desired_width(f32::INFINITY)).changed();
+            ch |= ui.add(field(&mut self.settings.azure_client).hint_text("Microsoft's shared developer client").desired_width(f32::INFINITY)).changed();
             ui.weak("Leave this empty and Microsoft's page names the app “Microsoft Azure CLI”. To show your own name, register a public client app with the redirect address http://localhost.");
-            ch |= ui.checkbox(&mut self.settings.azure_cli, "Use the Azure CLI on this computer instead").changed();
+            ch |= tick(ui, &mut self.settings.azure_cli, "Use the Azure CLI on this computer instead").changed();
             if ch {
                 self.settings.save();
             }
@@ -1321,9 +1463,9 @@ impl App {
             }
             Some(Ok(list)) => {
                 let shown = if c.group.is_empty() { format!("All ({})", list.len()) } else { c.group.clone() };
-                egui::ComboBox::from_id_salt("group").width(205.0).height(340.0).selected_text(shown).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show_ui(ui, |ui| {
+                egui::ComboBox::from_id_salt("group").icon(chevron).width(205.0).height(340.0).selected_text(shown).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show_ui(ui, |ui| {
                     if list.len() > 10 {
-                        ui.add(egui::TextEdit::singleline(&mut c.group_filter).hint_text("Find").desired_width(f32::INFINITY));
+                        ui.add(field(&mut c.group_filter).hint_text("Find").desired_width(f32::INFINITY));
                     }
                     let want = c.group_filter.trim().to_lowercase();
                     let mut pick = None;
@@ -1345,7 +1487,7 @@ impl App {
             Some(Err(e)) => {
                 let e = e.clone();
                 ui.vertical(|ui| {
-                    ui.add(egui::TextEdit::singleline(&mut c.group).hint_text("all, or type a name").desired_width(210.0));
+                    ui.add(field(&mut c.group).hint_text("all, or type a name").desired_width(210.0));
                     ui.weak("The list could not be loaded").on_hover_text(e);
                     if ui.small_button("Try again").clicked() {
                         c.groups_for.clear();
@@ -1368,11 +1510,11 @@ impl App {
         let blank = self.page().nodes.is_empty();
         let mut ask = None;
         ui.add_enabled_ui(self.cloud.rx.is_none() && self.chat_rx.is_none(), |ui| {
-            ui.horizontal_wrapped(|ui| {
-                if ui.button("Draw my network with AI").on_hover_text("Scan the connected account and let the assistant lay out the important parts").clicked() {
-                    ask = Some(DRAW_PROMPT);
-                }
-                if ui.add_enabled(!blank, egui::Button::new("Evaluate this page with AI")).on_hover_text("Scan the connected account and mark what is running, different or missing").clicked() {
+            if self.wide(ui, "sparkles", "Draw my network with AI", "Scan the connected account and let the assistant lay out the important parts").clicked() {
+                ask = Some(DRAW_PROMPT);
+            }
+            ui.add_enabled_ui(!blank, |ui| {
+                if self.wide(ui, "shield-check", "Evaluate this page with AI", "Scan the connected account and mark what is running, different or missing").clicked() {
                     ask = Some(EVALUATE_PROMPT);
                 }
             });
@@ -1481,23 +1623,23 @@ impl App {
         let mut go = false;
         if self.cloud.aws_by_key {
             ui.label("Access key ID");
-            ui.add(egui::TextEdit::singleline(&mut self.cloud.aws_keys.id).hint_text("AKIA…").desired_width(f32::INFINITY));
+            ui.add(field(&mut self.cloud.aws_keys.id).hint_text("AKIA…").desired_width(f32::INFINITY));
             ui.label("Secret access key");
-            ui.add(egui::TextEdit::singleline(&mut self.cloud.aws_keys.secret).password(true).desired_width(f32::INFINITY));
+            ui.add(field(&mut self.cloud.aws_keys.secret).password(true).desired_width(f32::INFINITY));
             ui.label("Session token, only for temporary keys");
-            ui.add(egui::TextEdit::singleline(&mut self.cloud.aws_keys.token).password(true).desired_width(f32::INFINITY));
+            ui.add(field(&mut self.cloud.aws_keys.token).password(true).desired_width(f32::INFINITY));
             ui.horizontal(|ui| {
                 ui.label("Region");
                 if region_box(ui, "keyregion", &mut self.settings.aws_region) {
                     self.settings.save();
                 }
             });
-            ui.checkbox(&mut self.cloud.remember, "Remember on this computer").on_hover_text("Kept in your system's credential store");
+            tick(ui, &mut self.cloud.remember, "Remember on this computer").on_hover_text("Kept in your system's credential store");
             go |= ui.add_sized([ui.available_width(), 32.0], primary("Sign in to AWS")).clicked();
             ui.weak("Create a key for an IAM user that only has the ViewOnlyAccess policy. Do not use the root account's key.");
         } else {
             ui.label("Start URL");
-            let mut ch = ui.add(egui::TextEdit::singleline(&mut self.settings.aws_sso_url).hint_text("https://your-company.awsapps.com/start").desired_width(f32::INFINITY)).changed();
+            let mut ch = ui.add(field(&mut self.settings.aws_sso_url).hint_text("https://your-company.awsapps.com/start").desired_width(f32::INFINITY)).changed();
             ui.horizontal(|ui| {
                 ui.label("Identity Center region");
                 ch |= region_box(ui, "ssoregion", &mut self.settings.aws_sso_region);
@@ -1512,8 +1654,8 @@ impl App {
             ui.colored_label(RED, e);
         }
         ui.add_space(6.0);
-        egui::CollapsingHeader::new("Sign-in options").show(ui, |ui| {
-            if ui.checkbox(&mut self.settings.aws_cli, "Use the AWS CLI on this computer instead").changed() {
+        egui::CollapsingHeader::new("Sign-in options").icon(fold).show(ui, |ui| {
+            if tick(ui, &mut self.settings.aws_cli, "Use the AWS CLI on this computer instead").changed() {
                 self.settings.save();
             }
         });
@@ -1567,19 +1709,19 @@ impl App {
         self.recall(if panel == Panel::Cpanel { "cpanel" } else { "plesk" });
         let l = &mut self.cloud.host_login;
         ui.label("Server");
-        ui.add(egui::TextEdit::singleline(&mut l.server).hint_text(if panel == Panel::Cpanel { "yourdomain.com (port 2083)" } else { "server.example.com (port 8443)" }).desired_width(f32::INFINITY));
+        ui.add(field(&mut l.server).hint_text(if panel == Panel::Cpanel { "yourdomain.com (port 2083)" } else { "server.example.com (port 8443)" }).desired_width(f32::INFINITY));
         ui.horizontal(|ui| {
             ui.selectable_value(&mut l.token, false, "Password");
             ui.selectable_value(&mut l.token, true, if panel == Panel::Cpanel { "API token" } else { "API key" });
         });
         if panel == Panel::Cpanel || !l.token {
             ui.label("User name");
-            ui.add(egui::TextEdit::singleline(&mut l.user).hint_text(if panel == Panel::Cpanel { "cPanel user" } else { "admin" }).desired_width(f32::INFINITY));
+            ui.add(field(&mut l.user).hint_text(if panel == Panel::Cpanel { "cPanel user" } else { "admin" }).desired_width(f32::INFINITY));
         }
         ui.label(if !l.token { "Password" } else if panel == Panel::Cpanel { "API token" } else { "API key" });
-        let r = ui.add(egui::TextEdit::singleline(&mut l.secret).password(true).desired_width(f32::INFINITY));
+        let r = ui.add(field(&mut l.secret).password(true).desired_width(f32::INFINITY));
         let enter = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-        ui.checkbox(&mut self.cloud.remember, "Remember on this computer").on_hover_text("Kept in your system's credential store");
+        tick(ui, &mut self.cloud.remember, "Remember on this computer").on_hover_text("Kept in your system's credential store");
         if ui.add_sized([ui.available_width(), 32.0], primary(if panel == Panel::Cpanel { "Sign in to cPanel" } else { "Sign in to Plesk" })).clicked() || enter {
             self.cloud.error = None;
             let (tx, rx) = channel();
@@ -1676,7 +1818,7 @@ impl App {
                 ui.weak(format!("Not checked, because the scan does not cover these types: {}", rep.unchecked.iter().map(|n| name(n)).collect::<Vec<_>>().join(", ")));
             }
             if !inv.notes.is_empty() {
-                egui::CollapsingHeader::new(format!("{} could not be read", count(inv.notes.len(), "listing"))).show(ui, |ui| {
+                egui::CollapsingHeader::new(format!("{} could not be read", count(inv.notes.len(), "listing"))).icon(fold).show(ui, |ui| {
                     for n in &inv.notes {
                         ui.weak(n);
                     }
@@ -1747,7 +1889,7 @@ impl App {
                 let c = ui.visuals().text_color();
                 ui.fonts_mut(|f| f.layout_no_wrap(t.as_str().to_string(), egui::FontId::monospace(12.0), c))
             };
-            if ui.add(egui::TextEdit::multiline(&mut self.code).code_editor().layouter(&mut plain).desired_width(f32::INFINITY).desired_rows(30)).changed() {
+            if ui.add(egui::TextEdit::multiline(&mut self.code).code_editor().margin(egui::Margin::symmetric(12, 10)).layouter(&mut plain).desired_width(f32::INFINITY).desired_rows(30)).changed() {
                 self.code_edited = true;
             }
         });
@@ -1813,7 +1955,7 @@ impl App {
         let r = egui::Area::new(egui::Id::new("quick")).fixed_pos(pos).order(egui::Order::Foreground).show(ctx, |ui| {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
                 ui.set_width(280.0);
-                let te = ui.add(egui::TextEdit::singleline(&mut q.query).hint_text(if q.from.is_some() { "Connect to a new…" } else { "Add a component…" }).desired_width(f32::INFINITY));
+                let te = ui.add(field(&mut q.query).hint_text(if q.from.is_some() { "Connect to a new…" } else { "Add a component…" }).desired_width(f32::INFINITY));
                 if !q.shown {
                     te.request_focus();
                 }
@@ -1907,26 +2049,42 @@ impl App {
     }
 
     pub fn empty_state(&mut self, ui: &mut egui::Ui, area: Rect) {
-        let r = Rect::from_center_size(area.center(), vec2(380.0, 230.0));
-        ui.scope_builder(egui::UiBuilder::new().max_rect(r), |ui| {
-            ui.vertical_centered(|ui| {
-                ui.label(RichText::new("Drag a component here to start").font(bold(19.0)));
-                ui.label("or begin from something that already exists");
-                ui.add_space(10.0);
-                if ui.add_sized([240.0, 30.0], primary("Pick a template")).clicked() {
-                    self.open_templates();
+        let l = look(self.settings.dark);
+        let w = (area.width() - 60.0).min(520.0);
+        let two = w > 400.0;
+        let (cw, ch) = (if two { (w - 12.0) / 2.0 } else { w }, 92.0);
+        let h = 84.0 + if two { 2.0 * ch + 12.0 } else { 4.0 * ch + 36.0 };
+        let top = Rect::from_center_size(area.center(), vec2(w, h)).min;
+        let p = ui.painter().clone();
+        p.text(pos2(area.center().x, top.y + 14.0), egui::Align2::CENTER_CENTER, "What are you building?", bold(24.0), l.ink);
+        p.text(pos2(area.center().x, top.y + 46.0), egui::Align2::CENTER_CENTER, "Drag a component here, or start from one of these", egui::FontId::proportional(13.5), l.muted);
+        let cards = [
+            ("layout-template", "Pick a template", "15 ready architectures"),
+            ("cloud-download", "Import from a live account", "Azure, AWS, cPanel or Plesk"),
+            ("sparkles", "Describe it to the assistant", "Ollama, Claude or OpenAI"),
+            ("folder-open", "Open a draw.io file", "Keep working on what you have"),
+        ];
+        for (i, (g, t, d)) in cards.into_iter().enumerate() {
+            let (x, y) = if two { (i % 2, i / 2) } else { (0, i) };
+            let r = Rect::from_min_size(top + vec2(x as f32 * (cw + 12.0), 84.0 + y as f32 * (ch + 12.0)), vec2(cw, ch));
+            let resp = ui.interact(r, ui.id().with(("start", i)), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, t));
+            p.add(l.shadow.as_shape(r, 14));
+            p.rect(r, 14.0, l.surface, Stroke::new(if resp.hovered() { 1.5_f32 } else { 1.0 }, if resp.hovered() { l.accent } else { l.line }), StrokeKind::Inside);
+            let b = Rect::from_min_size(r.min + vec2(14.0, 14.0), vec2(30.0, 30.0));
+            p.rect_filled(b, 9.0, l.tint);
+            self.glyph(ui, g, b.shrink(7.0), l.accent);
+            p.text(r.min + vec2(14.0, 58.0), egui::Align2::LEFT_CENTER, t, bold(13.5), l.ink);
+            p.text(r.min + vec2(14.0, 76.0), egui::Align2::LEFT_CENTER, d, egui::FontId::proportional(12.0), l.muted);
+            if resp.clicked() {
+                match i {
+                    0 => self.open_templates(),
+                    1 => self.tab = Tab::Cloud,
+                    2 => self.tab = Tab::Assistant,
+                    _ => self.guarded(After::Open(None)),
                 }
-                if ui.add_sized([240.0, 28.0], egui::Button::new("Import from a live account")).clicked() {
-                    self.tab = Tab::Cloud;
-                }
-                if ui.add_sized([240.0, 28.0], egui::Button::new("Describe it to the assistant")).clicked() {
-                    self.tab = Tab::Assistant;
-                }
-                if ui.add_sized([240.0, 28.0], egui::Button::new("Open a draw.io file")).clicked() {
-                    self.guarded(After::Open(None));
-                }
-            });
-        });
+            }
+        }
     }
 
     pub fn open_templates(&mut self) {
@@ -1942,7 +2100,7 @@ impl App {
             Dialog::Unsaved(a) => {
                 let a = a.clone();
                 let mut act = 0;
-                let m = egui::Modal::new("unsaved".into()).show(ctx, |ui| {
+                let m = egui::Modal::new("unsaved".into()).frame(egui::Frame::window(&ctx.style()).inner_margin(22)).show(ctx, |ui| {
                     ui.set_width(340.0);
                     ui.heading("Save your changes?");
                     ui.label("This diagram has changes that are not saved.");
@@ -2007,7 +2165,7 @@ impl App {
                 let mut open = true;
                 egui::Window::new("About InfraLoom").open(&mut open).collapsible(false).default_width(560.0).show(ctx, |ui| {
                     ui.label(format!("InfraLoom {}", env!("CARGO_PKG_VERSION")));
-                    ui.label("General icons: Lucide (ISC). Font: IBM Plex Sans (SIL OFL).");
+                    ui.label("General icons: Lucide (ISC). Font: Geist (SIL OFL).");
                     ui.separator();
                     egui::ScrollArea::vertical().max_height(340.0).show(ui, |ui| ui.monospace(include_str!("../assets/vendor/NOTICE.txt")));
                 });
@@ -2020,7 +2178,7 @@ impl App {
 
     fn settings_dialog(&mut self, ctx: &egui::Context) {
         let mut close = false;
-        let m = egui::Modal::new("settings".into()).show(ctx, |ui| {
+        let m = egui::Modal::new("settings".into()).frame(egui::Frame::window(&ctx.style()).inner_margin(22)).show(ctx, |ui| {
             ui.set_width(470.0);
             ui.heading("Assistant settings");
             ui.add_space(6.0);
@@ -2040,12 +2198,12 @@ impl App {
             let stored = self.has_key(p);
             egui::Grid::new("set").num_columns(2).spacing(vec2(12.0, 8.0)).show(ui, |ui| {
                 ui.label("Server address");
-                ui.add(egui::TextEdit::singleline(&mut self.settings.endpoint_mut().url).desired_width(320.0));
+                ui.add(field(&mut self.settings.endpoint_mut().url).desired_width(320.0));
                 ui.end_row();
                 if p != Provider::Ollama {
                     ui.label("API key");
                     ui.horizontal(|ui| {
-                        ui.add(egui::TextEdit::singleline(&mut self.key_input).password(true).desired_width(220.0).hint_text(if stored { "saved; type to replace" } else if p.needs_key() { "required" } else { "if the server needs one" }));
+                        ui.add(field(&mut self.key_input).password(true).desired_width(220.0).hint_text(if stored { "saved; type to replace" } else if p.needs_key() { "required" } else { "if the server needs one" }));
                         if ui.add_enabled(!self.key_input.trim().is_empty(), egui::Button::new("Save key")).clicked() {
                             self.settings_note = Some(match settings::set_api_key(p, &self.key_input) {
                                 Ok(()) => ("Key saved in your system's credential store.".into(), false),
@@ -2063,9 +2221,9 @@ impl App {
                 ui.label("Model");
                 ui.horizontal(|ui| {
                     let m = &mut self.settings.endpoints[p as usize].model;
-                    ui.add(egui::TextEdit::singleline(m).desired_width(200.0).hint_text(if p == Provider::Ollama { "e.g. qwen3" } else { "model name" }));
+                    ui.add(field(m).desired_width(200.0).hint_text(if p == Provider::Ollama { "e.g. qwen3" } else { "model name" }));
                     if !self.models.is_empty() {
-                        egui::ComboBox::from_id_salt("models").selected_text("Choose").height(300.0).show_ui(ui, |ui| {
+                        egui::ComboBox::from_id_salt("models").icon(chevron).selected_text("Choose").height(300.0).show_ui(ui, |ui| {
                             for x in &self.models {
                                 if ui.selectable_label(m == x, x).clicked() {
                                     *m = x.clone();
@@ -2091,7 +2249,7 @@ impl App {
                 ui.colored_label(if *bad { RED } else { GREEN }, n);
             }
             ui.add_space(4.0);
-            ui.checkbox(&mut self.settings.share_props, "Include component settings (sizes, addresses) in what the model sees");
+            tick(ui, &mut self.settings.share_props, "Include component settings (sizes, addresses) in what the model sees");
             ui.weak(match p {
                 Provider::Ollama => "Your diagram goes only to the server above.",
                 _ => "The current page is sent to this provider with each message. Cloud resource IDs and anything that looks like a credential are left out.",
@@ -2115,7 +2273,7 @@ impl App {
 
     fn templates_dialog(&mut self, ctx: &egui::Context) {
         let mut pick = None;
-        let m = egui::Modal::new("templates".into()).show(ctx, |ui| {
+        let m = egui::Modal::new("templates".into()).frame(egui::Frame::window(&ctx.style()).inner_margin(22)).show(ctx, |ui| {
             let w = (ctx.content_rect().width() - 120.0).clamp(500.0, 1000.0);
             ui.set_width(w);
             ui.heading("Start from a template");
@@ -2133,7 +2291,7 @@ impl App {
                             }
                             let line = if resp.hovered() { Stroke::new(2.0_f32, ACCENT) } else { ui.visuals().widgets.noninteractive.bg_stroke };
                             let pic = Rect::from_min_size(r.min, vec2(cell.x, 150.0));
-                            ui.painter().rect(r, 6.0, scene::Theme::light().bg, line, StrokeKind::Inside);
+                            ui.painter().rect(r, 12.0, scene::Theme::light().bg, line, StrokeKind::Inside);
                             let k = (pic.width() / t.bounds.width()).min(pic.height() / t.bounds.height());
                             let off = pic.center() - t.bounds.size() * k / 2.0;
                             let p = ui.painter_at(pic.shrink(2.0));
@@ -2169,7 +2327,7 @@ impl App {
         }
         let mut close = false;
         egui::Area::new("toast".into()).anchor(egui::Align2::CENTER_BOTTOM, vec2(0.0, -46.0)).order(egui::Order::Foreground).show(ctx, |ui| {
-            egui::Frame::new().fill(if *bad { RED } else { Color32::from_rgb(38, 50, 66) }).corner_radius(6).inner_margin(egui::Margin::symmetric(14, 9)).show(ui, |ui| {
+            egui::Frame::new().fill(if *bad { RED } else { Color32::from_rgb(38, 50, 66) }).corner_radius(12).inner_margin(egui::Margin::symmetric(16, 11)).show(ui, |ui| {
                 ui.set_max_width(560.0);
                 close = ui.add(egui::Label::new(RichText::new(t).color(Color32::WHITE)).wrap().sense(Sense::click())).clicked();
             });
@@ -2186,8 +2344,8 @@ fn region_box(ui: &mut egui::Ui, id: &str, r: &mut String) -> bool {
     let before = r.clone();
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
-        ui.add(egui::TextEdit::singleline(r).desired_width(118.0));
-        egui::ComboBox::from_id_salt(id).width(24.0).height(320.0).selected_text("").show_ui(ui, |ui| {
+        ui.add(field(r).desired_width(118.0));
+        egui::ComboBox::from_id_salt(id).icon(chevron).width(24.0).height(320.0).selected_text("").show_ui(ui, |ui| {
             for x in crate::aws::REGIONS {
                 ui.selectable_value(r, x.to_string(), *x);
             }
@@ -2222,7 +2380,7 @@ fn color_row(ui: &mut egui::Ui, label: &str, c: &mut Option<Rgb>, start: Rgb) {
     ui.label(label);
     ui.horizontal(|ui| {
         let mut on = c.is_some();
-        if ui.checkbox(&mut on, "").changed() {
+        if tick(ui, &mut on, "").changed() {
             *c = on.then_some(start);
         }
         if let Some(v) = c {
