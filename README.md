@@ -21,7 +21,7 @@ the result on the diagram.
   `infraloom.exe`. The build is unsigned, so SmartScreen may ask you to confirm the first time.
 - **Linux (x86-64):** download the tar.gz from the same page, unpack it and run `./infraloom`. It needs glibc 2.39 or
   newer (Ubuntu 24.04), and `xdg-desktop-portal` for the file dialogs.
-- **With Cargo** (once it is on crates.io): `cargo install infraloom`
+- **With Cargo** (Rust 1.88 or newer): `cargo install infraloom`
 - **From source** (Windows, macOS, Linux): install Rust 1.88 or newer, then
 
   ```
