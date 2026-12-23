@@ -1,0 +1,22 @@
+# Access request (BPMN)|Flowchart|Approval process for production access
+direction right
+bpmn.start s "Request raised"
+bpmn.task chk "Check training and role"
+bpmn.gateway g1 "Eligible?"
+bpmn.task apr "Manager approves"
+bpmn.gateway g2 "Approved?"
+bpmn.task grant "Grant time-boxed role"
+bpmn.task log "Write audit record"
+bpmn.task rej "Notify requester"
+bpmn.end e1 "Access active"
+bpmn.end e2 "Rejected"
+s -> chk
+chk -> g1
+g1 -> apr "yes"
+g1 -> rej "no"
+apr -> g2
+g2 -> grant "yes"
+g2 -> rej "no"
+grant -> log
+log -> e1
+rej -> e2

@@ -1,0 +1,44 @@
+# Campus and data center network|Network|Physical network with core, distribution, DMZ and branch
+direction down
+net.internet inet "Internet"
+net.wan mpls "MPLS WAN" bandwidth=1Gbps
+net.site dc "Data center" {
+  net.firewall fw1 "Edge firewall (HA pair)" ip=203.0.113.2
+  net.dmz dmz "DMZ" cidr=172.16.10.0/24 {
+    net.proxy rp "Reverse proxy" ip=172.16.10.10
+    net.server mail "Mail relay" ip=172.16.10.20
+  }
+  net.l3_switch core "Core switch" ip=10.0.0.1
+  net.vlan srv "Servers" vlan_id=20 cidr=10.0.20.0/24 {
+    net.hypervisor hv1 "Hypervisor 1"
+    net.hypervisor hv2 "Hypervisor 2"
+    net.storage san "SAN"
+  }
+  net.vlan usr "Users" vlan_id=30 cidr=10.0.30.0/23 {
+    net.switch acc "Access switch" ports=48
+    net.wap ap "Wi-Fi AP" ssid=corp
+    net.pc pc "Workstations"
+    net.phone tel "IP phones"
+  }
+}
+net.site branch "Branch office" {
+  net.sdwan bre "SD-WAN edge"
+  net.switch brs "Branch switch"
+  net.printer prn "Printer"
+}
+inet -- fw1 "2x ISP"
+mpls -- core
+fw1 -- rp
+fw1 -- mail
+fw1 -- core "10 GbE LACP"
+core -- hv1 "25 GbE"
+core -- hv2 "25 GbE"
+hv1 -- san "iSCSI"
+hv2 -- san "iSCSI"
+core -- acc "10 GbE"
+acc -- ap
+acc -- pc
+acc -- tel "PoE"
+mpls -- bre
+bre -- brs
+brs -- prn

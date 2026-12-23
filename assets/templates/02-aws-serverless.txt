@@ -1,0 +1,29 @@
+# AWS serverless API|AWS|API Gateway, Lambda and DynamoDB with async processing
+direction right
+net.mobile app "Mobile app"
+aws.cognito auth "User pool"
+aws.region region "eu-west-1" region=eu-west-1 {
+  aws.waf waf "WAF"
+  aws.api_gateway api "Orders API" type=HTTP
+  aws.lambda create "createOrder" runtime=nodejs22.x memory=512
+  aws.lambda list "listOrders" runtime=nodejs22.x memory=256
+  aws.dynamodb orders "orders" partition_key=orderId
+  aws.eventbridge bus "Order events"
+  aws.sqs queue "fulfilment-queue" dlq=true
+  aws.lambda fulfil "fulfilOrder" runtime=python3.13 memory=1024
+  aws.sns notify "Notifications"
+  aws.s3 invoices "invoices" encryption=SSE-KMS
+  aws.cloudwatch logs "CloudWatch"
+}
+app -> auth "sign in"
+app -> api "HTTPS"
+waf -- api
+api -> create "POST /orders"
+api -> list "GET /orders"
+create -> orders
+list -> orders
+create -> bus "OrderCreated"
+bus -> queue
+queue -> fulfil
+fulfil -> invoices "PDF"
+fulfil -> notify

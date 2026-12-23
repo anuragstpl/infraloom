@@ -1,0 +1,486 @@
+# provider/category headers:  @provider|Category|#color|kind      kind = icon | box | shape
+# entries:  id|Name|glyph|property keys (comma)|aliases used for icon-pack matching and search (comma)|colour override
+#           an alias starting with = is the vendor icon to prefer
+@aws|Groups|#7D8998|box
+aws.cloud|AWS Cloud|cloud|||#242F3E
+aws.account|AWS Account|badge-check|account_id||#E7157B
+aws.region|Region|globe|region||#00A4A6
+aws.vpc|VPC|network|cidr|=virtual private cloud vpc,virtual private cloud|#8C4FFF
+aws.az|Availability Zone|map-pin|zone||#00A4A6
+aws.public_subnet|Public Subnet|lock-open|cidr,zone||#7AA116
+aws.private_subnet|Private Subnet|lock|cidr,zone||#00A4A6
+aws.security_group|Security Group|shield|rules||#DD344C
+aws.asg|Auto Scaling Group|move-diagonal|min,max,desired||#ED7100
+aws.ecs_cluster|ECS Cluster|boxes|launch_type|=elastic container service|#ED7100
+aws.eks_cluster|EKS Cluster|ship-wheel|version|=elastic kubernetes service|#ED7100
+@aws|Compute|#D9640F|icon
+aws.ec2|EC2 Instance|server|instance_type,private_ip,ami,zone|=ec2,elastic compute cloud,vm,virtual machine
+aws.lambda|Lambda|square-function|runtime,memory,timeout|function
+aws.ecs|ECS|package|launch_type,desired|elastic container service
+aws.fargate|Fargate|container|cpu,memory|
+aws.eks|EKS|ship-wheel|version|elastic kubernetes service
+aws.ecr|ECR|archive||elastic container registry
+aws.beanstalk|Elastic Beanstalk|sprout|platform|
+aws.batch|Batch|layers||
+aws.lightsail|Lightsail|zap||
+aws.app_runner|App Runner|play||
+aws.outposts|Outposts|building||=outposts family
+aws.ec2_autoscaling|EC2 Auto Scaling|scaling|min,max|
+aws.image_builder|EC2 Image Builder|hammer||
+@aws|Networking|#7C3AED|icon
+aws.igw|Internet Gateway|door-open||=vpc internet gateway
+aws.nat|NAT Gateway|arrow-left-right|elastic_ip|=vpc nat gateway
+aws.alb|Application Load Balancer|split|scheme,listeners|=elastic load balancing application load balancer,elastic load balancing,elb,load balancer
+aws.nlb|Network Load Balancer|git-fork|scheme,listeners|=elastic load balancing network load balancer
+aws.gwlb|Gateway Load Balancer|shield-half||=elastic load balancing gateway load balancer
+aws.route53|Route 53|signpost|zone|dns
+aws.cloudfront|CloudFront|radio-tower|domain,price_class|cdn
+aws.api_gateway|API Gateway|webhook|stage,type|apigw
+aws.tgw|Transit Gateway|waypoints|asn|
+aws.vpc_peering|VPC Peering|link||=vpc peering connection
+aws.vpc_endpoint|VPC Endpoint|plug|service|=vpc endpoints,privatelink,interface endpoint
+aws.vpn|Site-to-Site VPN|lock-keyhole|bgp_asn|=site to site vpn,vpn connection
+aws.client_vpn|Client VPN|laptop||
+aws.dx|Direct Connect|cable|bandwidth,location|
+aws.route_table|Route Table|route|routes|=route 53 route table
+aws.nacl|Network ACL|list-checks|rules|=vpc network access control list
+aws.eni|Elastic Network Interface|ethernet-port|private_ip|=vpc elastic network interface
+aws.eip|Elastic IP|map-pin|address|=ec2 elastic ip address
+aws.global_accelerator|Global Accelerator|gauge||
+aws.app_mesh|App Mesh|grid-3x3||
+aws.cloud_map|Cloud Map|map||
+aws.network_firewall|Network Firewall|brick-wall-fire||
+aws.vpc_lattice|VPC Lattice|hash||
+@aws|Storage|#3F8624|icon
+aws.s3|S3 Bucket|cylinder|versioning,encryption,storage_class|=simple storage service,simple storage service
+aws.ebs|EBS Volume|hard-drive|size,type,encrypted|elastic block store
+aws.efs|EFS|folder-tree|throughput_mode|elastic file system
+aws.fsx|FSx|folder-open|type,size|
+aws.glacier|S3 Glacier|snowflake||=simple storage service glacier
+aws.storage_gateway|Storage Gateway|warehouse||
+aws.backup|AWS Backup|archive-restore|schedule,retention|
+aws.snow|Snow Family|truck||snowball
+@aws|Database|#C026A8|icon
+aws.rds|RDS|database|engine,instance_class,multi_az,storage,encrypted|relational database
+aws.aurora|Aurora|database-zap|engine,instances|
+aws.dynamodb|DynamoDB|table-2|billing_mode,partition_key|
+aws.elasticache|ElastiCache|memory-stick|engine,node_type,nodes|redis,memcached
+aws.memorydb|MemoryDB|cpu||
+aws.redshift|Redshift|chart-column-big|node_type,nodes|
+aws.documentdb|DocumentDB|file-json||
+aws.neptune|Neptune|share-2||graph
+aws.timestream|Timestream|timer||
+aws.keyspaces|Keyspaces|columns-3||cassandra
+aws.dms|Database Migration Service|database-backup||
+@aws|Integration|#D6286E|icon
+aws.sqs|SQS|list-ordered|type,retention,dlq|simple queue service,queue
+aws.sns|SNS|megaphone||simple notification service,topic
+aws.eventbridge|EventBridge|calendar-clock|bus|cloudwatch events
+aws.step_functions|Step Functions|workflow|type|
+aws.mq|Amazon MQ|messages-square|engine|
+aws.appsync|AppSync|refresh-cw||graphql
+aws.ses|SES|mail||simple email service
+aws.kinesis|Kinesis Data Streams|waves|shards|
+aws.firehose|Data Firehose|flame||kinesis firehose
+aws.msk|MSK|align-horizontal-distribute-center|brokers|managed streaming for apache kafka,kafka
+@aws|Security|#C7253E|icon
+aws.iam|IAM|user-cog||identity and access management
+aws.iam_role|IAM Role|hat-glasses|policy|=identity access management role
+aws.cognito|Cognito|users||
+aws.kms|KMS|key-round|rotation|key management service
+aws.secrets_manager|Secrets Manager|vault|rotation|
+aws.acm|Certificate Manager|badge-check|domain|
+aws.waf|WAF|shield-ban|rules|
+aws.shield|Shield|shield-check||
+aws.guardduty|GuardDuty|radar||
+aws.inspector|Inspector|scan-search||
+aws.macie|Macie|scan-eye||
+aws.security_hub|Security Hub|shield-plus||
+aws.identity_center|IAM Identity Center|log-in||sso,single sign-on
+aws.detective|Detective|search||
+@aws|Management|#C2316F|icon
+aws.cloudwatch|CloudWatch|activity|alarms,retention|
+aws.cloudtrail|CloudTrail|footprints||
+aws.cloudformation|CloudFormation|file-stack||
+aws.config|AWS Config|sliders-horizontal||
+aws.systems_manager|Systems Manager|settings||ssm
+aws.organizations|Organizations|building-2||
+aws.control_tower|Control Tower|tower-control||
+aws.trusted_advisor|Trusted Advisor|circle-check||
+aws.xray|X-Ray|bug||
+aws.grafana|Managed Grafana|chart-spline||
+@aws|Analytics & AI|#0E8074|icon
+aws.athena|Athena|file-search||
+aws.glue|Glue|combine||
+aws.emr|EMR|chart-network||
+aws.lake_formation|Lake Formation|droplets||
+aws.quicksight|QuickSight|chart-pie||=quick
+aws.opensearch|OpenSearch|search|instance_type,nodes|elasticsearch
+aws.sagemaker|SageMaker AI|brain|endpoint|
+aws.bedrock|Bedrock|sparkles|model|
+aws.rekognition|Rekognition|eye||
+aws.textract|Textract|scan-text||
+aws.lex|Lex|bot||
+aws.iot_core|IoT Core|cpu||
+@aws|Developer Tools|#4F46C8|icon
+aws.codecommit|CodeCommit|git-branch||
+aws.codebuild|CodeBuild|hammer||
+aws.codedeploy|CodeDeploy|rocket||
+aws.codepipeline|CodePipeline|git-commit-horizontal||
+aws.cloudshell|CloudShell|terminal||
+aws.amplify|Amplify|app-window||
+@azure|Groups|#4B7BB5|box
+azure.cloud|Azure|cloud||
+azure.management_group|Management Group|building-2||=management groups
+azure.subscription|Subscription|key-round|subscription_id|=subscriptions
+azure.resource_group|Resource Group|folder|location|=resource groups
+azure.region|Region|globe|location|
+azure.vnet|Virtual Network|network|cidr,location|=virtual networks
+azure.subnet|Subnet|ethernet-port|cidr,nsg|
+azure.az|Availability Zone|map-pin|zone|
+azure.avset|Availability Set|copy||=availability sets
+azure.aks_cluster|AKS Cluster|ship-wheel|version|=kubernetes services
+azure.cae|Container Apps Environment|boxes||=container apps environments
+@azure|Compute|#0F6CBD|icon
+azure.vm|Virtual Machine|monitor|size,private_ip,os,zone|=virtual machine
+azure.vmss|VM Scale Set|scaling|size,instances|vm scale sets
+azure.app_service|App Service|globe|sku,runtime|app services,web app
+azure.app_service_plan|App Service Plan|layout-panel-top|sku,instances|app service plans
+azure.function_app|Function App|zap|runtime,plan|function apps,functions
+azure.aks|Kubernetes Service (AKS)|ship-wheel|version,node_size,nodes|kubernetes services
+azure.container_app|Container App|container|cpu,memory,min,max|container apps,worker container app
+azure.container_instance|Container Instance|package|cpu,memory|container instances
+azure.acr|Container Registry|archive|sku|container registries
+azure.batch|Batch Account|layers||batch accounts
+azure.avd|Virtual Desktop|laptop||azure virtual desktop
+azure.static_web_app|Static Web App|app-window||static apps
+azure.disk|Managed Disk|hard-drive|size,sku|disks
+azure.service_fabric|Service Fabric|grid-3x3||service fabric clusters
+azure.arc|Azure Arc|orbit||
+@azure|Networking|#0B7A75|icon
+azure.firewall|Azure Firewall|brick-wall-fire|sku,private_ip|firewalls
+azure.app_gateway|Application Gateway|split|sku,waf|application gateways
+azure.lb|Load Balancer|git-fork|sku,scheme|load balancers
+azure.front_door|Front Door|door-open|sku,waf|front door and cdn profiles,cdn
+azure.traffic_manager|Traffic Manager|traffic-cone|routing_method|traffic manager profiles
+azure.nsg|Network Security Group|shield|rules|network security groups
+azure.asg|Application Security Group|shield-half||application security groups
+azure.route_table|Route Table|route|routes|route tables
+azure.vpn_gateway|VPN Gateway|lock-keyhole|sku|virtual network gateways
+azure.expressroute|ExpressRoute|cable|bandwidth,peering|expressroute circuits
+azure.vwan|Virtual WAN|waypoints||virtual wans
+azure.vhub|Virtual Hub|circle-dot|cidr|virtual wan hub
+azure.bastion|Bastion|castle|sku|bastions
+azure.nat|NAT Gateway|arrow-left-right||nat
+azure.public_ip|Public IP|map-pin|address,sku|public ip addresses
+azure.nic|Network Interface|ethernet-port|private_ip|network interfaces
+azure.private_endpoint|Private Endpoint|plug|private_ip|private endpoints
+azure.private_link|Private Link Service|unplug||=private link service,private link
+azure.dns|DNS Zone|signpost|zone|dns zones
+azure.private_dns|Private DNS Zone|map|zone|dns private resolver
+azure.ddos|DDoS Protection|shield-alert||ddos protection plans
+azure.waf|WAF Policy|shield-ban|mode|web application firewall policies(waf)
+azure.network_watcher|Network Watcher|binoculars||
+azure.local_gateway|Local Network Gateway|router|address_space|local network gateways
+@azure|Storage|#3E7D1F|icon
+azure.storage|Storage Account|cylinder|sku,kind,https_only|storage accounts
+azure.blob|Blob Storage|box|tier|blob block
+azure.files|Azure Files|folder-open||storage azure files
+azure.data_lake|Data Lake Storage|droplets||data lake storage gen1
+azure.netapp|NetApp Files|folder-tree||azure netapp files
+azure.backup|Backup Vault|archive-restore|retention|recovery services vaults
+@azure|Database|#8A3FC4|icon
+azure.sql|SQL Database|database|sku,size|
+azure.sql_server|SQL Server|server-cog|version|=sql server
+azure.sql_mi|SQL Managed Instance|database-zap|sku|
+azure.cosmos|Cosmos DB|orbit|api,consistency|azure cosmos db
+azure.postgres|PostgreSQL|database|sku,version,ha|azure database postgresql server
+azure.mysql|MySQL|database|sku,version,ha|azure database mysql server
+azure.redis|Cache for Redis|memory-stick|sku|=azure managed redis,cache redis,azure managed redis
+azure.synapse|Synapse Analytics|chart-network||azure synapse analytics
+azure.data_factory|Data Factory|factory||data factories
+@azure|Integration|#B4540A|icon
+azure.apim|API Management|webhook|sku|api management services
+azure.service_bus|Service Bus|list-ordered|sku|azure service bus
+azure.event_hub|Event Hubs|waves|sku,partitions|event hubs
+azure.event_grid|Event Grid|calendar-clock||event grid topics
+azure.logic_app|Logic App|workflow||logic apps
+azure.app_config|App Configuration|sliders-horizontal||
+azure.signalr|SignalR|radio||
+azure.notification_hub|Notification Hub|bell||notification hubs
+@azure|Security & Identity|#B3261E|icon
+azure.entra|Microsoft Entra ID|user-cog||entra id,active directory
+azure.managed_identity|Managed Identity|id-card||managed identities
+azure.key_vault|Key Vault|vault|sku,purge_protection|key vaults
+azure.defender|Defender for Cloud|shield-check||microsoft defender for cloud
+azure.sentinel|Sentinel|radar||azure sentinel
+azure.policy|Azure Policy|clipboard-check||policy
+@azure|Management|#5B5FC7|icon
+azure.monitor|Azure Monitor|activity||monitor
+azure.log_analytics|Log Analytics|scroll-text|retention|log analytics workspaces
+azure.app_insights|Application Insights|lightbulb||
+azure.automation|Automation Account|cog||automation accounts
+azure.grafana|Managed Grafana|chart-spline||azure managed grafana
+azure.advisor|Advisor|circle-check||
+azure.cost|Cost Management|coins||
+@azure|AI & Analytics|#0E8074|icon
+azure.openai|Azure OpenAI|sparkles|model,sku|
+azure.ai_search|AI Search|search|sku|cognitive search
+azure.ai_services|AI Services|brain||cognitive services
+azure.ml|Machine Learning|flask-conical||
+azure.databricks|Databricks|toy-brick||azure databricks
+azure.stream_analytics|Stream Analytics|trending-up||stream analytics jobs
+azure.iot_hub|IoT Hub|cpu||
+azure.fabric|Microsoft Fabric|layers||
+azure.power_bi|Power BI|chart-column-big||power bi embedded
+@azure|DevOps|#4F46C8|icon
+azure.devops|Azure DevOps|infinity||
+azure.pipelines|Azure Pipelines|git-commit-horizontal||=azure devops
+azure.repos|Azure Repos|git-branch||=azure devops
+azure.dev_box|Dev Box|terminal||microsoft dev box
+azure.load_testing|Load Testing|gauge||azure load testing
+@gcp|Groups|#6B7F99|box
+gcp.project|Project|folder|project_id|
+gcp.region|Region|globe|region|
+gcp.vpc|VPC Network|network||
+gcp.subnet|Subnet|ethernet-port|cidr,region|
+gcp.zone|Zone|map-pin|zone|
+gcp.gke_cluster|GKE Cluster|ship-wheel|version,mode|
+@gcp|Compute|#2B66C9|icon
+gcp.gce|Compute Engine|server|machine_type,private_ip|
+gcp.mig|Managed Instance Group|scaling|min,max|
+gcp.gke|Kubernetes Engine|ship-wheel|version|gke,google kubernetes engine
+gcp.cloud_run|Cloud Run|play|cpu,memory,max|
+gcp.functions|Cloud Functions|square-function|runtime|
+gcp.app_engine|App Engine|rocket||
+gcp.artifact_registry|Artifact Registry|archive||
+@gcp|Networking|#0B7A75|icon
+gcp.lb|Cloud Load Balancing|split|scheme|
+gcp.cdn|Cloud CDN|radio-tower||
+gcp.dns|Cloud DNS|signpost||
+gcp.nat|Cloud NAT|arrow-left-right||
+gcp.router|Cloud Router|router|asn|
+gcp.vpn|Cloud VPN|lock-keyhole||
+gcp.interconnect|Cloud Interconnect|cable|bandwidth|
+gcp.armor|Cloud Armor|shield-ban||
+gcp.firewall|Firewall Rules|brick-wall-fire|rules|cloud firewall rules
+gcp.psc|Private Service Connect|plug||
+gcp.apigee|Apigee|webhook||
+@gcp|Data|#8A3FC4|icon
+gcp.gcs|Cloud Storage|cylinder|storage_class|
+gcp.sql|Cloud SQL|database|engine,tier,ha|
+gcp.spanner|Spanner|globe||cloud spanner
+gcp.firestore|Firestore|flame||
+gcp.bigtable|Bigtable|table-2||
+gcp.memorystore|Memorystore|memory-stick|size|
+gcp.alloydb|AlloyDB|database-zap||
+gcp.bigquery|BigQuery|chart-column-big||
+gcp.dataflow|Dataflow|waves||
+gcp.dataproc|Dataproc|chart-network||
+gcp.filestore|Filestore|folder-tree||
+@gcp|Services|#B4540A|icon
+gcp.pubsub|Pub/Sub|megaphone||pubsub
+gcp.scheduler|Cloud Scheduler|calendar-clock||
+gcp.tasks|Cloud Tasks|list-ordered||
+gcp.workflows|Workflows|workflow||
+gcp.iam|Cloud IAM|user-cog||identity and access management
+gcp.kms|Cloud KMS|key-round||key management service
+gcp.secret_manager|Secret Manager|vault||
+gcp.monitoring|Cloud Monitoring|activity||
+gcp.logging|Cloud Logging|scroll-text||
+gcp.build|Cloud Build|hammer||
+gcp.vertex|Vertex AI|sparkles||
+@k8s|Groups|#4A6FDC|box
+k8s.cluster|Kubernetes Cluster|ship-wheel|version|
+k8s.namespace|Namespace|frame||
+k8s.node|Node|server|cpu,memory|
+@k8s|Workloads|#326CE5|icon
+k8s.pod|Pod|box|image,cpu,memory|
+k8s.deployment|Deployment|refresh-cw|replicas,image|
+k8s.statefulset|StatefulSet|database|replicas,image|
+k8s.daemonset|DaemonSet|copy|image|
+k8s.job|Job|circle-check||
+k8s.cronjob|CronJob|timer|schedule|
+k8s.hpa|HPA|scaling|min,max,target|horizontal pod autoscaler
+@k8s|Networking & Config|#5B5FC7|icon
+k8s.service|Service|waypoints|type,port|svc
+k8s.ingress|Ingress|door-open|host,class|ing
+k8s.gateway|Gateway API|split|class|
+k8s.network_policy|Network Policy|shield|rules|netpol
+k8s.configmap|ConfigMap|file-cog||cm
+k8s.secret|Secret|key-round||
+k8s.pvc|Persistent Volume Claim|hard-drive|size,storage_class|pvc,volume
+k8s.service_account|Service Account|id-card||
+k8s.helm|Helm Release|package|chart,version|
+k8s.operator|Operator|cog||=custom resource definition,crd
+@net|Sites|#64748B|box
+net.site|Site / Data Center|building-2|address|
+net.zone|Security Zone|shield|trust|
+net.vlan|VLAN|network|vlan_id,cidr|
+net.rack|Rack|rows-3|units|
+net.dmz|DMZ|shield-alert|cidr|
+@net|Network Devices|#334155|icon
+net.internet|Internet|globe||
+net.router|Router|router|model,ip,asn|
+net.l3_switch|Layer 3 Switch|network|model,ip|core switch
+net.switch|Switch|ethernet-port|model,ports|
+net.firewall|Firewall|brick-wall-fire|model,ip|
+net.lb|Load Balancer|split|model,vip|
+net.wap|Wireless Access Point|wifi|ssid|
+net.wlc|Wireless Controller|radio||
+net.vpn|VPN Concentrator|lock-keyhole||
+net.proxy|Proxy|arrow-right-left||
+net.ids|IDS / IPS|radar||
+net.modem|Modem|satellite-dish||
+net.wan|WAN / MPLS|waypoints|provider,bandwidth|
+net.sdwan|SD-WAN Edge|share-2|model|
+net.patch|Patch Panel|cable||
+@net|Endpoints & Servers|#475569|icon
+net.server|Server|server|os,ip,cpu,memory|
+net.hypervisor|Hypervisor|layers|version|vmware,hyper-v
+net.database|Database|database|engine,ip|
+net.storage|SAN / NAS|hard-drive|size|
+net.mainframe|Mainframe|warehouse||
+net.pc|Workstation|monitor|ip|
+net.laptop|Laptop|laptop||
+net.mobile|Mobile|smartphone||
+net.printer|Printer|printer|ip|
+net.phone|IP Phone|phone||
+net.camera|Camera|cctv|ip|
+net.iot|IoT Device|cpu||
+net.user|User|user||person,actor
+net.users|Users|users||
+net.ad|Directory Server|id-card||ldap,active directory
+net.backup|Backup|archive-restore||
+@saas|Platforms & Tools|#3F4C5C|icon
+app.web|Web App|app-window|url|frontend
+app.api|API|webhook|url|backend
+app.service|Service|cog|runtime|microservice
+app.worker|Worker|hammer||
+app.queue|Message Queue|list-ordered|engine|
+app.kafka|Kafka|align-horizontal-distribute-center|brokers|
+app.rabbitmq|RabbitMQ|messages-square||
+app.redis|Redis|memory-stick||cache
+app.postgres|PostgreSQL|database|version|
+app.mysql|MySQL|database|version|
+app.mongodb|MongoDB|leaf|version|
+app.elasticsearch|Elasticsearch|search||
+app.nginx|NGINX|split||
+app.docker|Container|container|image|docker
+app.git|Git Repository|git-branch|url|github,gitlab
+app.ci|CI Pipeline|git-commit-horizontal||github actions,jenkins
+app.cd|CD / GitOps|infinity||argo cd,flux
+app.terraform|IaC|blocks||terraform,bicep,pulumi
+app.registry|Registry|archive||
+app.prometheus|Metrics|gauge||prometheus
+app.grafana|Dashboards|chart-spline||grafana
+app.logs|Logs|scroll-text||loki,splunk
+app.tracing|Tracing|activity||opentelemetry
+app.idp|Identity Provider|fingerprint-pattern||okta,auth0,oidc
+app.vault|Secrets Vault|vault||hashicorp vault
+app.llm|LLM|sparkles|model|
+app.vector|Vector Store|orbit||
+app.email|Email|mail||
+app.payment|Payments|credit-card||
+app.external|External System|external-link||third party
+@oci|Oracle Cloud|#A83B24|icon
+oci.compute|Compute Instance|server|shape|
+oci.oke|Container Engine (OKE)|ship-wheel||
+oci.vcn|VCN|network|cidr|
+oci.lb|Load Balancer|split||
+oci.drg|Dynamic Routing Gateway|waypoints||
+oci.adb|Autonomous Database|database-zap||
+oci.object|Object Storage|cylinder||
+oci.functions|Functions|square-function||
+oci.vault|Vault|vault||
+@do|Other Clouds|#1D6FD8|icon
+do.droplet|VM / Droplet|droplet|size,region|digitalocean,linode,hetzner
+do.k8s|Managed Kubernetes|ship-wheel|version|
+do.db|Managed Database|database|engine|
+do.spaces|Object Storage|cylinder||spaces,r2
+do.app|App Platform|rocket||heroku,vercel,render
+do.edge|Edge Worker|zap||cloudflare workers
+do.cdn|CDN / Edge Network|radio-tower||cloudflare,akamai,fastly
+do.tunnel|Tunnel|cable||cloudflare tunnel
+@host|Hosting Panels|#5B6B7F|box
+host.cpanel|cPanel Account|server-cog|server,ip|cpanel hosting,shared hosting
+host.plesk|Plesk Server|server-cog|version,platform|plesk hosting
+host.vps|VPS / Dedicated Server|server|provider,ip,os|virtual private server
+@host|Hosted Services|#2F6F9F|icon
+host.site|Website|globe|role,document_root,php|domain,subdomain,hosted site
+host.wordpress|WordPress Site|file-text|version,php|cms,joomla,drupal
+host.database|Hosted Database|database|engine,users|mysql,mariadb,phpmyadmin
+host.mail|Mail Domain|mail|mailboxes|email,mx,mailboxes
+host.app|Hosted Application|app-window|path,base_uri|node app,python app,passenger
+host.ftp|FTP Account|folder-open|path|sftp
+host.dns|DNS Zone|signpost|zone|nameserver
+host.ssl|SSL Certificate|badge-check|domain,expires|lets encrypt,tls
+host.cron|Cron Job|calendar-clock|schedule|scheduled task
+host.backup|Hosting Backup|archive-restore|schedule|jetbackup
+@shape|Basic|#475569|shape
+shape.rect|Rectangle||
+shape.rounded|Rounded Rectangle||
+shape.ellipse|Ellipse||
+shape.text|Text||
+shape.note|Sticky Note||
+shape.cloud|Cloud||
+shape.hexagon|Hexagon||
+shape.triangle|Triangle||
+shape.star|Star||
+shape.arrow|Block Arrow||
+shape.cylinder|Cylinder||
+shape.cube|Cube||
+@shape|Containers|#64748B|box
+shape.group|Group|frame||
+shape.lane|Swimlane|rows-3||
+shape.boundary|Boundary|scan||
+@flow|Flowchart|#2563A8|shape
+flow.process|Process||
+flow.decision|Decision||
+flow.terminator|Start / End||
+flow.data|Input / Output||
+flow.document|Document||
+flow.predefined|Predefined Process||
+flow.manual|Manual Input||
+flow.database|Stored Data||
+flow.delay|Delay||
+flow.connector|Connector||
+flow.offpage|Off-page Reference||
+@flow|BPMN|#2F7D4F|shape
+bpmn.task|Task||
+bpmn.start|Start Event||
+bpmn.end|End Event||
+bpmn.intermediate|Intermediate Event||
+bpmn.gateway|Exclusive Gateway||
+bpmn.parallel|Parallel Gateway||
+bpmn.data|Data Object||
+@uml|UML|#5B4BB7|shape
+uml.class|Class||
+uml.interface|Interface||
+uml.enum|Enum||
+uml.actor|Actor||
+uml.usecase|Use Case||
+uml.component|Component||
+uml.lifeline|Lifeline (sequence)||
+uml.state|State||
+uml.initial|Initial State||
+uml.final|Final State||
+uml.node|Deployment Node||
+@uml|UML Packages|#5B4BB7|box
+uml.package|Package|folder||
+@data|ER & Data Flow|#A3480F|shape
+er.entity|Entity (table)||
+er.relationship|Relationship||
+er.attribute|Attribute||
+dfd.process|DFD Process||
+dfd.store|DFD Data Store||
+dfd.external|DFD External Entity||
+@c4|C4 Model|#1F5FA8|shape
+c4.person|Person||
+c4.system|Software System||
+c4.external|External System||
+c4.container|Container||
+c4.database|Container: Database||
+c4.component|Component||
+@c4|C4 Boundaries|#64748B|box
+c4.boundary|System Boundary|scan||

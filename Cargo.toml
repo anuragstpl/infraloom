@@ -1,0 +1,42 @@
+[package]
+name = "infraloom"
+version = "0.2.1"
+edition = "2021"
+rust-version = "1.88"
+description = "Desktop editor for cloud, network and software architecture diagrams, with AI chat and live AWS/Azure validation"
+license = "MIT"
+repository = "https://github.com/anuragstpl/infraloom"
+
+[lib]
+name = "infraloom"
+path = "src/lib.rs"
+
+[[bin]]
+name = "infraloom"
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "0.33", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+ureq = { version = "3", features = ["json"] }
+resvg = "0.45"
+ttf-parser = "0.25"
+epaint_default_fonts = "0.33"
+rfd = "0.15"
+directories = "6"
+keyring = { version = "3", features = ["windows-native", "apple-native", "linux-native-sync-persistent", "crypto-rust"] }
+roxmltree = "0.20"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+flate2 = "1"
+sha2 = "0.10"
+getrandom = "0.3"
+webbrowser = "1"
+
+[profile.dev]
+opt-level = 1
+[profile.dev.package."*"]
+opt-level = 2
+[profile.release]
+lto = "thin"
+strip = true

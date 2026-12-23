@@ -1,0 +1,33 @@
+# Entity relationship diagram|Data|Order management schema
+direction right
+er.entity customers "customers"
+  | PK id uuid
+  | UK email text
+  | name text
+  | created_at timestamptz
+er.entity orders "orders"
+  | PK id uuid
+  | FK customer_id uuid
+  | status order_status
+  | total numeric(12,2)
+  | placed_at timestamptz
+er.entity order_items "order_items"
+  | PK id uuid
+  | FK order_id uuid
+  | FK product_id uuid
+  | quantity int
+  | unit_price numeric(12,2)
+er.entity products "products"
+  | PK id uuid
+  | UK sku text
+  | name text
+  | price numeric(12,2)
+er.entity payments "payments"
+  | PK id uuid
+  | FK order_id uuid
+  | provider text
+  | state payment_state
+customers -< orders
+orders -< order_items
+products -< order_items
+orders -< payments

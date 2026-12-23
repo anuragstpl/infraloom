@@ -1,0 +1,27 @@
+# Google Cloud data platform|Google Cloud|Streaming and batch ingestion into BigQuery
+direction right
+app.web site "Website"
+app.postgres crm "CRM database"
+gcp.project proj "data-platform-prod" {
+  gcp.pubsub events "click-events"
+  gcp.dataflow stream "Stream transform"
+  gcp.gcs landing "Landing zone"
+  gcp.dataproc batch "Nightly batch"
+  gcp.scheduler cron "Scheduler"
+  gcp.bigquery bq "Warehouse"
+  gcp.vertex ml "Churn model"
+  gcp.cloud_run api "Insights API"
+  gcp.monitoring mon "Monitoring"
+}
+app.grafana bi "Dashboards"
+site -> events "events"
+events -> stream
+stream -> bq
+crm -> landing "CDC export"
+landing -> batch
+cron --> batch "02:00"
+batch -> bq
+bq -> ml "features"
+ml -> bq "scores"
+bq -> api
+bq -> bi

@@ -1,0 +1,25 @@
+# C4 container diagram|C4|Internet banking system at container level
+direction down
+c4.person customer "Banking customer"
+  | Checks balances and makes payments
+c4.boundary sys "Internet banking" {
+  c4.container web "Web application" technology="React"
+    | Accounts, transfers and statements
+  c4.container mobile "Mobile app" technology="Kotlin, Swift"
+    | A focused subset of features
+  c4.container api "API application" technology="Rust, Axum"
+    | JSON over HTTPS
+  c4.database db "Database" technology="PostgreSQL"
+    | Users, sessions, audit log
+}
+c4.external core "Core banking"
+  | Accounts and ledger
+c4.external mail "Email service"
+  | Sends notifications
+customer -> web "Uses, HTTPS"
+customer -> mobile "Uses"
+web -> api "JSON/HTTPS"
+mobile -> api "JSON/HTTPS"
+api -> db "SQL/TCP"
+api -> core "ISO 20022"
+api -> mail "SMTP"

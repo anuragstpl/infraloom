@@ -1,0 +1,27 @@
+# CI/CD with GitOps|DevOps|From commit to production with checks and approvals
+direction right
+net.user dev "Developer"
+app.git repo "App repository"
+app.ci ci "CI pipeline"
+flow.decision ok "Tests and scans pass?"
+app.registry reg "Image registry"
+app.git env "Environment repo"
+app.cd argo "GitOps controller"
+k8s.cluster stg "Staging" {
+  app.service s1 "App (staging)"
+}
+k8s.cluster prd "Production" {
+  app.service s2 "App (production)"
+}
+app.prometheus mon "Metrics and SLOs"
+dev -> repo "push"
+repo -> ci "webhook"
+ci -> ok
+ok -> reg "yes: sign and push"
+ok --> dev "no: notify"
+reg -> env "bump tag"
+env -> argo "pull"
+argo -> s1 "auto sync"
+argo -> s2 "after approval"
+s2 -> mon
+mon --> argo "roll back on SLO breach"

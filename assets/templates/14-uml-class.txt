@@ -1,0 +1,30 @@
+# UML class diagram|UML|Notification service domain model
+direction down
+uml.interface channel "Channel"
+  | + send(msg: Message): Result
+uml.class email "EmailChannel"
+  | - smtp: Client
+  | ---
+  | + send(msg: Message): Result
+uml.class sms "SmsChannel"
+  | - gateway: Url
+  | ---
+  | + send(msg: Message): Result
+uml.class service "Notifier"
+  | - channels: Vec<Channel>
+  | - retries: u8
+  | ---
+  | + notify(user: User, msg: Message)
+uml.class message "Message"
+  | + subject: String
+  | + body: String
+  | + priority: Priority
+uml.enum priority "Priority"
+  | Low
+  | Normal
+  | Urgent
+service -> channel "uses"
+email --|> channel "implements"
+sms --|> channel "implements"
+service *-> message
+message -> priority

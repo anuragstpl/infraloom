@@ -1,0 +1,19 @@
+Vendor icons bundled with InfraLoom. The SVG files are byte-for-byte copies and must stay unmodified.
+They are not covered by InfraLoom's own licence.
+
+aws.zip    AWS Architecture Icons, (c) Amazon Web Services, Inc. or its affiliates.
+           Service and group icons: release 04/30/2026. Resource icons: release 01/31/2022.
+           https://aws.amazon.com/architecture/icons/
+           Redistributed under CC BY-ND 2.0, the licence AWS uses in awslabs/aws-icons-for-plantuml
+           (see AWS-CC-BY-ND-2.0.txt).
+
+azure.zip  Azure architecture icons V24, (c) Microsoft Corporation.
+           https://learn.microsoft.com/azure/architecture/icons/
+           Microsoft permits copying, distributing and displaying these icons only in architectural
+           diagrams, training materials or documentation. Do not crop, flip, rotate or distort them,
+           and do not use them to represent your own product or service.
+
+k8s.zip    Kubernetes icons, (c) The Kubernetes Authors. Apache License 2.0.
+           https://github.com/kubernetes/community/tree/master/icons
+
+All names and marks belong to their owners. InfraLoom is not affiliated with or endorsed by them.

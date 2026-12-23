@@ -1,0 +1,28 @@
+# Incident response flowchart|Flowchart|Decision flow from alert to post-incident review
+direction down
+flow.terminator start "Alert fires"
+flow.process ack "On-call acknowledges"
+flow.decision impact "Customer impact?"
+flow.process ticket "Create ticket, handle in hours"
+flow.process declare "Declare incident, open channel"
+flow.decision recent "Recent change?"
+flow.process rollback "Roll back"
+flow.process diagnose "Diagnose with runbook"
+flow.decision fixed "Service restored?"
+flow.process escalate "Escalate to service owner"
+flow.document review "Post-incident review"
+flow.terminator done "Closed"
+start -> ack
+ack -> impact
+impact -> ticket "no"
+impact -> declare "yes"
+declare -> recent
+recent -> rollback "yes"
+recent -> diagnose "no"
+rollback -> fixed
+diagnose -> fixed
+fixed -> escalate "no"
+escalate -> diagnose
+fixed -> review "yes"
+review -> done
+ticket -> done

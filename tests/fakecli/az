@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""Stand-in for the Azure CLI used by tests."""
+import json, sys
+S = "/subscriptions/0000-1111"
+R = lambda g, t, n: f"{S}/resourceGroups/{g}/providers/{t}/{n}"
+HUB, SPOKE = R("rg-hub", "Microsoft.Network/virtualNetworks", "vnet-hub"), R("rg-shop", "Microsoft.Network/virtualNetworks", "vnet-shop")
+NIC, VM = R("rg-shop", "Microsoft.Network/networkInterfaces", "web-nic"), R("rg-shop", "Microsoft.Compute/virtualMachines", "web")
+SQL = R("rg-shop", "Microsoft.Sql/servers", "shop-sql")
+SUB = {"id": "0000-1111", "name": "Contoso Prod", "state": "Enabled"}
+D = {
+ "account show": SUB, "account list": [SUB],
+ "network vnet list": [
+  {"id": HUB, "name": "vnet-hub", "location": "southeastasia", "addressSpace": {"addressPrefixes": ["10.0.0.0/16"]}, "subnets": [{"id": HUB + "/subnets/GatewaySubnet", "name": "GatewaySubnet", "addressPrefix": "10.0.0.0/27"}], "virtualNetworkPeerings": [{"remoteVirtualNetwork": {"id": SPOKE}}]},
+  {"id": SPOKE, "name": "vnet-shop", "location": "southeastasia", "addressSpace": {"addressPrefixes": ["10.1.0.0/16"]}, "subnets": [{"id": SPOKE + "/subnets/snet-web", "name": "snet-web", "addressPrefixes": ["10.1.1.0/24"], "networkSecurityGroup": {"id": R("rg-shop", "Microsoft.Network/networkSecurityGroups", "nsg-web")}}], "virtualNetworkPeerings": [{"remoteVirtualNetwork": {"id": HUB}}]}],
+ "network nic list": [{"id": NIC, "ipConfigurations": [{"id": NIC + "/ipConfigurations/ip1", "privateIPAddress": "10.1.1.4", "subnet": {"id": SPOKE + "/subnets/snet-web"}}]}],
+ "vm list": [{"id": VM.replace("rg-shop", "RG-SHOP"), "name": "web", "hardwareProfile": {"vmSize": "Standard_D2s_v5"}, "networkProfile": {"networkInterfaces": [{"id": NIC}]}, "storageProfile": {"osDisk": {"osType": "Linux"}}, "zones": ["1"]}],
+ "network application-gateway list": [{"id": R("rg-shop", "Microsoft.Network/applicationGateways", "agw"), "name": "agw", "sku": {"name": "WAF_v2"}, "gatewayIPConfigurations": [{"subnet": {"id": SPOKE + "/subnets/snet-web"}}], "backendAddressPools": [{"backendIPConfigurations": [{"id": NIC + "/ipConfigurations/ip1"}], "backendAddresses": []}]}],
+ "network lb list": [],
+ "resource list": [
+  {"id": SQL, "name": "shop-sql", "type": "Microsoft.Sql/servers", "location": "southeastasia"},
+  {"id": SQL + "/databases/master", "name": "shop-sql/master", "type": "Microsoft.Sql/servers/databases"},
+  {"id": SQL + "/databases/orders", "name": "shop-sql/orders", "type": "Microsoft.Sql/servers/databases", "sku": {"name": "GP_Gen5"}},
+  {"id": R("rg-shop", "Microsoft.Web/sites", "shop-fn"), "name": "shop-fn", "type": "Microsoft.Web/sites", "kind": "functionapp,linux"},
+  {"id": VM, "name": "web", "type": "Microsoft.Compute/virtualMachines"},
+  {"id": R("rg-shop", "Microsoft.KeyVault/vaults", "kv-shop"), "name": "kv-shop", "type": "Microsoft.KeyVault/vaults"}],
+ "network private-endpoint list": [{"id": R("rg-shop", "Microsoft.Network/privateEndpoints", "pe-sql"), "name": "pe-sql", "subnet": {"id": SPOKE + "/subnets/snet-web"}, "privateLinkServiceConnections": [{"privateLinkServiceId": SQL}]}],
+}
+a = [x for x in sys.argv[1:]]
+i = next((k for k, x in enumerate(a) if x.startswith('-')), len(a))
+print(json.dumps(D.get(' '.join(a[:i]), [])))

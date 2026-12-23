@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Stand-in for the AWS CLI used by tests. Shapes follow the documented CLI output."""
+import json, sys
+a = [x for x in sys.argv[1:]]
+cmd = ' '.join(a[:2])
+T = lambda n: [{"Key": "Name", "Value": n}]
+VPC, V2 = "vpc-0a1", "vpc-0b2"
+D = {
+ "sts get-caller-identity": {"Account": "123456789012", "Arn": "arn:aws:iam::123456789012:user/test"},
+ "ec2 describe-availability-zones": {"AvailabilityZones": [{"RegionName": "ap-southeast-1", "ZoneName": "ap-southeast-1a"}]},
+ "ec2 describe-vpcs": {"Vpcs": [{"VpcId": VPC, "CidrBlock": "10.0.0.0/16", "Tags": T("prod")}, {"VpcId": V2, "CidrBlock": "172.31.0.0/16", "IsDefault": True}]},
+ "ec2 describe-route-tables": {"RouteTables": [
+   {"VpcId": VPC, "Routes": [{"DestinationCidrBlock": "0.0.0.0/0", "GatewayId": "igw-1"}], "Associations": [{"Main": False, "SubnetId": "subnet-pub"}]},
+   {"VpcId": VPC, "Routes": [{"DestinationCidrBlock": "10.0.0.0/16", "GatewayId": "local"}], "Associations": [{"Main": True}]}]},
+ "ec2 describe-subnets": {"Subnets": [
+   {"SubnetId": "subnet-pub", "VpcId": VPC, "AvailabilityZone": "ap-southeast-1a", "CidrBlock": "10.0.0.0/24", "Tags": T("public-a")},
+   {"SubnetId": "subnet-app", "VpcId": VPC, "AvailabilityZone": "ap-southeast-1a", "CidrBlock": "10.0.10.0/24", "Tags": T("app-a")},
+   {"SubnetId": "subnet-app2", "VpcId": VPC, "AvailabilityZone": "ap-southeast-1b", "CidrBlock": "10.0.11.0/24", "Tags": T("app-b")},
+   {"SubnetId": "subnet-def", "VpcId": V2, "AvailabilityZone": "ap-southeast-1a", "CidrBlock": "172.31.0.0/20"}]},
+ "ec2 describe-internet-gateways": {"InternetGateways": [{"InternetGatewayId": "igw-1", "Attachments": [{"VpcId": VPC, "State": "available"}]}]},
+ "ec2 describe-nat-gateways": {"NatGateways": [{"NatGatewayId": "nat-1", "VpcId": VPC, "SubnetId": "subnet-pub", "State": "available", "NatGatewayAddresses": [{"PublicIp": "203.0.113.9"}]}]},
+ "ec2 describe-instances": {"Reservations": [{"Instances": [
+   {"InstanceId": "i-web1", "InstanceType": "t3.large", "PrivateIpAddress": "10.0.10.5", "SubnetId": "subnet-app", "VpcId": VPC, "State": {"Name": "running"}, "SecurityGroups": [{"GroupId": "sg-web"}], "Tags": T("web-1")},
+   {"InstanceId": "i-web2", "InstanceType": "t3.large", "PrivateIpAddress": "10.0.11.5", "SubnetId": "subnet-app2", "VpcId": VPC, "State": {"Name": "running"}, "SecurityGroups": [{"GroupId": "sg-web"}], "Tags": T("web-2")},
+   {"InstanceId": "i-dead", "State": {"Name": "terminated"}}]}]},
+ "elbv2 describe-load-balancers": {"LoadBalancers": [{"LoadBalancerArn": "arn:lb/app/shop", "LoadBalancerName": "shop-alb", "Type": "application", "Scheme": "internet-facing", "VpcId": VPC, "DNSName": "shop-1.elb.amazonaws.com", "SecurityGroups": ["sg-lb"]}]},
+ "elbv2 describe-target-groups": {"TargetGroups": [{"TargetGroupArn": "arn:tg/1", "Protocol": "HTTP", "LoadBalancerArns": ["arn:lb/app/shop"]}]},
+ "elbv2 describe-target-health": {"TargetHealthDescriptions": [{"Target": {"Id": "i-web1", "Port": 8080}}, {"Target": {"Id": "i-web2", "Port": 8080}}]},
+ "rds describe-db-instances": {"DBInstances": [{"DBInstanceArn": "arn:aws:rds:ap-southeast-1:123456789012:db:orders", "DBInstanceIdentifier": "orders", "Engine": "postgres", "EngineVersion": "16.4", "DBInstanceClass": "db.r6g.large", "MultiAZ": False, "StorageEncrypted": True, "DBSubnetGroup": {"VpcId": VPC}, "VpcSecurityGroups": [{"VpcSecurityGroupId": "sg-db"}]}]},
+ "lambda list-functions": {"Functions": [{"FunctionArn": "arn:aws:lambda:ap-southeast-1:123456789012:function:mailer", "FunctionName": "mailer", "Runtime": "python3.13", "MemorySize": 256}]},
+ "lambda list-event-source-mappings": {"EventSourceMappings": [{"EventSourceArn": "arn:aws:sqs:ap-southeast-1:123456789012:mail", "FunctionArn": "arn:aws:lambda:ap-southeast-1:123456789012:function:mailer"}]},
+ "sqs list-queues": {"QueueUrls": ["https://sqs.ap-southeast-1.amazonaws.com/123456789012/mail"]},
+ "s3api list-buckets": {"Buckets": [{"Name": "shop-assets"}]},
+ "cloudfront list-distributions": {"DistributionList": {"Items": [{"ARN": "arn:aws:cloudfront::1:distribution/E1", "DomainName": "d1.cloudfront.net", "Aliases": {"Items": ["shop.example.com"]}, "Origins": {"Items": [{"DomainName": "shop-assets.s3.ap-southeast-1.amazonaws.com"}, {"DomainName": "shop-1.elb.amazonaws.com"}]}}]}},
+ "ec2 describe-security-groups": {"SecurityGroups": [{"GroupId": "sg-db", "IpPermissions": [{"FromPort": 5432, "ToPort": 5432, "IpProtocol": "tcp", "UserIdGroupPairs": [{"GroupId": "sg-web"}]}]}]},
+}
+if cmd == "elasticache describe-cache-clusters":
+    sys.stderr.write("\nAn error occurred (AccessDenied) when calling the DescribeCacheClusters operation: User is not authorized\n"); sys.exit(254)
+print(json.dumps(D.get(cmd, {})))

@@ -1,0 +1,32 @@
+# AWS multi-region DR|AWS|Active and warm-standby regions with replicated data
+direction right
+net.users users "Users"
+aws.route53 dns "Failover DNS"
+aws.region primary "us-east-1 (active)" region=us-east-1 {
+  aws.vpc vpc1 "Primary VPC" cidr=10.10.0.0/16 {
+    aws.alb alb1 "ALB" waf=true
+    aws.ecs svc1 "API service" launch_type=Fargate desired=6
+    aws.aurora db1 "Aurora writer" engine=postgres
+  }
+  aws.s3 s1 "app-data"
+}
+aws.region standby "us-west-2 (warm standby)" region=us-west-2 {
+  aws.vpc vpc2 "Standby VPC" cidr=10.20.0.0/16 {
+    aws.alb alb2 "ALB" waf=true
+    aws.ecs svc2 "API service" launch_type=Fargate desired=1
+    aws.aurora db2 "Aurora reader" engine=postgres
+  }
+  aws.s3 s2 "app-data-replica"
+}
+aws.cloudwatch cw "Health alarms"
+users -> dns
+dns -> alb1 "healthy"
+dns --> alb2 "failover"
+alb1 -> svc1
+svc1 -> db1
+svc1 -> s1
+alb2 -> svc2
+svc2 -> db2
+svc2 -> s2
+db1 --> db2 "global database"
+s1 --> s2 "replication"

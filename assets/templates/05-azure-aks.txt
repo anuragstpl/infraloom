@@ -1,0 +1,38 @@
+# Azure AKS microservices|Azure|Private AKS behind Front Door with managed data services
+direction right
+net.users users "Customers"
+azure.front_door fd "Front Door" sku=Premium_WAF
+azure.resource_group rg "rg-platform-prod" location=westeurope {
+  azure.vnet vnet "vnet-platform" cidr=10.40.0.0/16 {
+    azure.subnet ingress "snet-ingress" cidr=10.40.0.0/24 nsg=nsg-ingress {
+      azure.app_gateway agw "App Gateway" sku=WAF_v2
+    }
+    azure.subnet aks_sub "snet-aks" cidr=10.40.16.0/20 nsg=nsg-aks {
+      azure.aks_cluster aks "aks-platform" version=1.34 {
+        k8s.ingress ing "Ingress"
+        k8s.deployment orders "orders" replicas=4
+        k8s.deployment catalog "catalog" replicas=3
+        k8s.deployment payments "payments" replicas=3
+        k8s.network_policy np "Default deny"
+      }
+    }
+  }
+  azure.acr acr "Container Registry" sku=Premium
+  azure.key_vault kv "Key Vault"
+  azure.service_bus sb "Service Bus" sku=Premium
+  azure.postgres pg "orders-db" version=17 ha=zone-redundant
+  azure.cosmos cosmos "catalog-db" api=NoSQL
+  azure.app_insights ai "App Insights"
+}
+users -> fd "HTTPS"
+fd -> agw
+agw -> ing
+ing -> orders
+ing -> catalog
+ing -> payments
+orders -> pg "TCP 5432"
+catalog -> cosmos
+orders -> sb "OrderPlaced"
+sb -> payments
+payments -> kv "secrets"
+acr --> aks "image pull"

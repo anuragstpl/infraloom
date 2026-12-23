@@ -1,0 +1,53 @@
+# Azure hub and spoke|Azure|Shared hub with firewall, bastion and VPN; two peered workloads
+direction right
+net.site onprem "Head office" cidr=192.168.0.0/16 {
+  net.router edge "Edge router"
+  net.ad ad "Domain controllers"
+}
+azure.subscription sub "Platform subscription" {
+  azure.resource_group rg_hub "rg-hub" location=southeastasia {
+    azure.vnet hub "vnet-hub" cidr=10.0.0.0/16 {
+      azure.subnet gwsub "GatewaySubnet" cidr=10.0.0.0/27 {
+        azure.vpn_gateway vpn "VPN Gateway" sku=VpnGw2AZ
+      }
+      azure.subnet fwsub "AzureFirewallSubnet" cidr=10.0.1.0/26 {
+        azure.firewall fw "Azure Firewall" sku=Premium private_ip=10.0.1.4
+      }
+      azure.subnet basub "AzureBastionSubnet" cidr=10.0.2.0/26 {
+        azure.bastion bastion "Bastion"
+      }
+    }
+    azure.log_analytics law "Log Analytics"
+  }
+  azure.resource_group rg_a "rg-shop" location=southeastasia {
+    azure.vnet spoke_a "vnet-shop" cidr=10.1.0.0/16 {
+      azure.subnet web "snet-web" cidr=10.1.1.0/24 nsg=nsg-web {
+        azure.vmss vmss "Web tier" size=D4s_v5 instances=3
+      }
+      azure.subnet data "snet-data" cidr=10.1.2.0/24 nsg=nsg-data {
+        azure.private_endpoint pe "SQL endpoint"
+      }
+    }
+    azure.sql sql "shop-db" sku=GP_Gen5_4
+  }
+  azure.resource_group rg_b "rg-analytics" location=southeastasia {
+    azure.vnet spoke_b "vnet-analytics" cidr=10.2.0.0/16 {
+      azure.subnet compute "snet-compute" cidr=10.2.1.0/24 nsg=nsg-compute {
+        azure.vm etl "ETL runner" size=E8s_v5
+      }
+    }
+    azure.data_lake lake "Data lake"
+  }
+}
+ad -- edge
+edge <-> vpn "IPsec"
+vpn -> fw
+bastion -> vmss "RDP/SSH"
+fw -> vmss "HTTPS 443"
+fw -> etl
+vmss -> pe "TCP 1433"
+pe -> sql "private link"
+etl -> lake
+hub <-> spoke_a "peering"
+hub <-> spoke_b "peering"
+fw --> law "logs"

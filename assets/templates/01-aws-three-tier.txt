@@ -1,0 +1,48 @@
+# AWS three-tier web app|AWS|Load-balanced app over two zones with a Multi-AZ database
+direction right
+net.users users "Users"
+aws.route53 dns "Route 53"
+aws.cloudfront cdn "CloudFront"
+aws.waf waf "WAF"
+aws.region region "ap-southeast-1" region=ap-southeast-1 {
+  aws.vpc vpc "Production VPC" cidr=10.0.0.0/16 {
+    aws.igw igw "Internet Gateway"
+    aws.alb alb "Public ALB" scheme=internet-facing
+    aws.az az_a "ap-southeast-1a" zone=ap-southeast-1a {
+      aws.public_subnet pub_a "Public A" cidr=10.0.0.0/24 {
+        aws.nat nat_a "NAT A"
+      }
+      aws.private_subnet app_a "App A" cidr=10.0.10.0/24 {
+        aws.ec2 web_a "Web A" instance_type=m7g.large
+      }
+      aws.private_subnet data_a "Data A" cidr=10.0.20.0/24 {
+        aws.rds db "Orders DB" engine=postgres instance_class=db.r7g.large multi_az=true encrypted=true
+      }
+    }
+    aws.az az_b "ap-southeast-1b" zone=ap-southeast-1b {
+      aws.public_subnet pub_b "Public B" cidr=10.0.1.0/24 {
+        aws.nat nat_b "NAT B"
+      }
+      aws.private_subnet app_b "App B" cidr=10.0.11.0/24 {
+        aws.ec2 web_b "Web B" instance_type=m7g.large
+      }
+      aws.private_subnet data_b "Data B" cidr=10.0.21.0/24 {
+        aws.elasticache cache "Session cache" engine=redis node_type=cache.t4g.medium
+      }
+    }
+  }
+  aws.s3 assets "Static assets" encryption=SSE-S3
+  aws.cloudwatch cw "CloudWatch"
+}
+users -> dns
+dns -> cdn "HTTPS 443"
+waf -- cdn
+cdn -> igw "origin"
+cdn -> assets
+igw -> alb
+alb -> web_a "HTTP 8080"
+alb -> web_b "HTTP 8080"
+web_a -> db "TCP 5432"
+web_b -> db "TCP 5432"
+web_a -> cache "TCP 6379"
+web_b -> cache "TCP 6379"
