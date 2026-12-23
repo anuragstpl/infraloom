@@ -1,7 +1,7 @@
 # InfraLoom
 
 A desktop editor for cloud, network and software architecture diagrams, written in Rust. Think draw.io, but it knows
-what a VPC is: it ships the official AWS, Azure and Kubernetes icons, checks your design as you draw, compares the
+what a VPC is: it uses the official AWS, Azure and Kubernetes icons, checks your design as you draw, compares the
 diagram with your live account, and lets you talk to it.
 
 ![A diagram compared with a live account: running, different and missing components are marked](docs/evaluate.png)
@@ -21,6 +21,7 @@ the result on the diagram.
   `infraloom.exe`. The build is unsigned, so SmartScreen may ask you to confirm the first time.
 - **Linux (x86-64):** download the tar.gz from the same page, unpack it and run `./infraloom`. It needs glibc 2.39 or
   newer (Ubuntu 24.04), and `xdg-desktop-portal` for the file dialogs.
+- **With Cargo** (once it is on crates.io): `cargo install infraloom`
 - **From source** (Windows, macOS, Linux): install Rust 1.88 or newer, then
 
   ```
@@ -33,7 +34,7 @@ the result on the diagram.
 
 ## Status
 
-Version 0.3.0 is an early release. The automated tests use simulated cloud accounts, panels and AI replies. Signing in to a
+Version 0.3.1 is an early release. The automated tests use simulated cloud accounts, panels and AI replies. Signing in to a
 real Azure account has worked; importing from real Azure, AWS, cPanel and Plesk accounts still needs wider testing. Please
 [open an issue](https://github.com/anuragstpl/infraloom/issues) with the error text if something fails, and leave out account
 numbers, keys and resource ids.
@@ -124,9 +125,12 @@ Lines starting with `|` after a component add table columns, class members or no
 
 ## Icons
 
-`assets/vendor/NOTICE.txt` lists sources and terms. The AWS, Azure and Kubernetes files are unmodified copies and are not
-covered by this project's licence. Icons > Download fetches the vendors' current releases; Icons > Import accepts any zip or
-folder of SVGs. Google Cloud and Oracle components use neutral icons until you import those vendors' packs.
+The AWS and Kubernetes icons are built in, as unmodified copies. The Azure icons are not: Microsoft offers them for
+architecture diagrams, training material and documentation, and asks each person to accept its terms. Open the Azure library
+and press *Accept and download* once; until then Azure components use neutral icons.
+
+`assets/vendor/NOTICE.txt` lists sources and licences, which are separate from InfraLoom's own. Icons > Import accepts any zip
+or folder of SVGs. Google Cloud and Oracle components use neutral icons until you import those vendors' packs.
 
 ## Code map
 

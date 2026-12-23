@@ -1,10 +1,14 @@
 [package]
 name = "infraloom"
-version = "0.3.0"
+version = "0.3.1"
 edition = "2021"
 rust-version = "1.88"
 description = "Desktop editor for cloud, network and software architecture diagrams, with AI chat and live AWS/Azure validation"
-license = "MIT"
+license = "MIT AND ISC AND OFL-1.1 AND Apache-2.0 AND CC-BY-ND-2.0"
+readme = "README.md"
+keywords = ["diagram", "aws", "azure", "infrastructure", "egui"]
+categories = ["visualization", "development-tools", "gui"]
+exclude = ["docs/", ".github/", "assets/vendor/build.py"]
 repository = "https://github.com/anuragstpl/infraloom"
 
 [lib]

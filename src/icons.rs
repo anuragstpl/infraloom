@@ -48,7 +48,6 @@ pub struct Packs {
 
 const VENDOR: &[(&str, &[u8])] = &[
     ("aws", include_bytes!("../assets/vendor/aws.zip")),
-    ("azure", include_bytes!("../assets/vendor/azure.zip")),
     ("k8s", include_bytes!("../assets/vendor/k8s.zip")),
 ];
 
@@ -57,7 +56,8 @@ fn pack_key(lib: &str, name: &str) -> String {
 }
 
 impl Packs {
-    /// The official AWS, Azure and Kubernetes icons that ship with the app.
+    /// The official AWS and Kubernetes icons that ship with the app. Microsoft asks each person to accept its terms,
+    /// so the Azure icons are fetched from Microsoft on request instead.
     pub fn bundled() -> Self {
         let mut p = Packs::default();
         for (lib, data) in VENDOR {
@@ -87,6 +87,11 @@ impl Packs {
         }
         p.rematch();
         p
+    }
+
+    pub fn has(&self, lib: &str) -> bool {
+        let p = format!("pack:{lib}/");
+        self.icons.range(p.clone()..).next().is_some_and(|(k, _)| k.starts_with(&p))
     }
 
     fn rematch(&mut self) {

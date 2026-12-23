@@ -27,7 +27,7 @@ fn catalog_is_complete() {
 #[test]
 fn vendor_icons_are_used_and_render() {
     let p = icons::Packs::bundled();
-    for k in ["aws.ec2", "aws.vpc", "aws.nat", "aws.igw", "aws.alb", "aws.s3", "aws.lambda", "azure.vm", "azure.vnet", "azure.key_vault", "azure.firewall", "azure.aks", "k8s.pod"] {
+    for k in ["aws.ec2", "aws.vpc", "aws.nat", "aws.igw", "aws.alb", "aws.s3", "aws.lambda", "k8s.pod"] {
         assert!(p.key_for(k).is_some(), "{k} has no vendor icon");
     }
     assert!(p.icons[p.key_for("aws.ec2").unwrap()].svg.contains("Arch_Amazon-EC2_64"));
@@ -38,7 +38,8 @@ fn vendor_icons_are_used_and_render() {
             bad.push(k);
         }
     }
-    assert!(n > 1300 && bad.is_empty(), "{n} icons, unreadable: {bad:?}");
+    assert!(!p.has("azure"), "Microsoft's icons must not ship with the app");
+    assert!(n > 700 && bad.is_empty(), "{n} icons, unreadable: {bad:?}");
 }
 
 #[test]
@@ -68,11 +69,35 @@ fn icon_pack_import() {
     let _ = std::fs::remove_dir_all(d);
 }
 
+/// Same layout and file names as Microsoft's download.
+#[test]
+fn azure_icons_are_installed_on_request() {
+    use std::io::Write;
+    let d = std::env::temp_dir().join(format!("il-azure-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    let zip = d.join("infraloom-azure-1.zip");
+    let mut z = zip::ZipWriter::new(std::fs::File::create(&zip).unwrap());
+    for n in ["compute/10021-icon-service-Virtual-Machine", "networking/10061-icon-service-Virtual-Networks", "security/10245-icon-service-Key-Vaults", "networking/10084-icon-service-Firewalls", "containers/10023-icon-service-Kubernetes-Services"] {
+        z.start_file(format!("Azure_Public_Service_Icons/Icons/{n}.svg"), zip::write::SimpleFileOptions::default()).unwrap();
+        z.write_all(b"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'><rect width='18' height='18' fill='blue'/></svg>").unwrap();
+    }
+    z.finish().unwrap();
+    let mut p = icons::Packs::bundled();
+    p.import(&zip, &d.join("store")).unwrap();
+    for k in ["azure.vm", "azure.vnet", "azure.key_vault", "azure.firewall", "azure.aks"] {
+        assert!(p.key_for(k).is_some(), "{k} is not matched");
+    }
+    assert!(icons::Packs::load(&d.join("store")).has("azure"), "kept for next start");
+    let _ = std::fs::remove_dir_all(d);
+}
+
 #[test]
 fn finds_vendor_download_links() {
     let h = r#"<a href="https://d1.awsstatic.com/x/Microsoft-PPTx-toolkits_1.zip">a</a><a href="https://d1.awsstatic.com/x/Icon-package_0731.58.zip">b</a>"#;
     assert_eq!(panels::icon_link(h, "https://d1.awsstatic.com/", "icon-package").unwrap(), "https://d1.awsstatic.com/x/Icon-package_0731.58.zip");
     assert!(panels::icon_link(h, "https://arch-center.azureedge.net/", "icons").is_none());
+    let m = r#"<a href="https://arch-center.azureedge.net/icons/Azure_Public_Service_Icons_V25.zip" data-linktype="external">Download SVG icons</a>"#;
+    assert_eq!(panels::icon_link(m, "https://arch-center.azureedge.net/", "icons").unwrap(), "https://arch-center.azureedge.net/icons/Azure_Public_Service_Icons_V25.zip");
 }
 
 #[test]

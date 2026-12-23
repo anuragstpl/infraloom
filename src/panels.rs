@@ -463,12 +463,12 @@ impl App {
                 ui.menu_button("Icons", |ui| {
                     ui.set_min_width(300.0);
                     let busy = self.icons_rx.is_some();
-                    ui.label(RichText::new("Official AWS, Azure and Kubernetes icons are built in.\nVendors refresh them a few times a year.").small().weak());
+                    ui.label(RichText::new("Official AWS and Kubernetes icons are built in.\nAzure icons come from Microsoft once you accept its terms.").small().weak());
                     ui.add_enabled_ui(!busy, |ui| {
                         if ui.button("Download the latest AWS icons").on_hover_text("From aws.amazon.com/architecture/icons").clicked() {
                             self.update_icons(Cloud::Aws, ctx);
                         }
-                        if ui.button("Download the latest Azure icons").on_hover_text("From learn.microsoft.com. Downloading accepts Microsoft's icon terms: use them only in diagrams, training material and documentation.").clicked() {
+                        if ui.button("Accept Microsoft's terms and download the Azure icons").on_hover_text("From learn.microsoft.com. Downloading accepts Microsoft's icon terms: use them only in diagrams, training material and documentation.").clicked() {
                             self.update_icons(Cloud::Azure, ctx);
                         }
                     });
@@ -656,6 +656,7 @@ impl App {
                     }
                 });
             }
+            self.azure_icon_card(ui);
             egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
                 if q.is_empty() {
                     let lib = self.library.clone();
@@ -708,6 +709,30 @@ impl App {
                 }
             });
             });
+        });
+    }
+
+    /// Offers Microsoft's icons while an Azure component is in play and they are not installed yet.
+    fn azure_icon_card(&mut self, ui: &mut egui::Ui) {
+        let wanted = self.library == "azure" || self.search.to_lowercase().contains("azure") || self.page().nodes.iter().any(|n| n.kind.starts_with("azure."));
+        if !wanted || self.packs.has("azure") {
+            return;
+        }
+        let tint = look(self.settings.dark).tint;
+        egui::Frame::new().fill(tint).corner_radius(12).inner_margin(12).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.label(strong("Get the official Azure icons"));
+            ui.label("Microsoft offers them for architecture diagrams, training material and documentation only.");
+            ui.hyperlink_to("Read Microsoft's terms", icons::AZURE_ICONS_URL);
+            if self.icons_rx.is_some() {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label("Downloading");
+                });
+            } else if ui.add(primary("Accept and download")).clicked() {
+                let ctx = ui.ctx().clone();
+                self.update_icons(Cloud::Azure, &ctx);
+            }
         });
     }
 
